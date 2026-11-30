@@ -7,27 +7,60 @@ public class GetAllChangeHistoryForProviderQueryHandler(Lazy<ProviderCommitments
 {
     public async Task<GetAllChangeHistoryForProviderQueryResult> Handle(GetAllChangeHistoryForProviderQuery request, CancellationToken cancellationToken)
     {
-        var query = dbContext.Value.LearningChangeHistory.AsNoTracking()
-           .Where(x => x.UKPRN == request.ProviderId);
+        var db = dbContext.Value;
+
+        var availableFrom = await db.LearningChangeHistory
+            .Where(x => x.UKPRN == request.ProviderId)
+            .MinAsync(x => (DateTime?)x.Created, cancellationToken);
+
+        var employersForProvider = await db.LearningChangeHistory
+            .Where(x => x.UKPRN == request.ProviderId)
+            .GroupBy(x => x.AccountId)
+            .Select(g => new EmployerFilter
+            {
+                AccountId = g.Key,
+                EmployerName = g.Max(x => x.EmployerName)
+            })
+            .OrderBy(x => x.EmployerName)
+            .ToListAsync();
+
+        var query = db.LearningChangeHistory.Join(db.Apprenticeships, h => h.ApprenticeshipId, a => a.Id, (h, a) => new { h, a}).AsNoTracking()
+           .Where(x => x.h.UKPRN == request.ProviderId);
+
+        if(!string.IsNullOrEmpty(request.SearchTerm))
+        {
+            if (long.TryParse(request.SearchTerm, out var uln))
+            {
+               query = query.Where(x => x.a.Uln == request.SearchTerm);
+            }
+        }
+
+        if(request.ByAccountId != null)
+        {
+            query = query.Where(x => x.h.AccountId == request.ByAccountId);
+        }
+
+        if (request.ByChangeType != null)
+        {
+            query = query.Where(x => x.h.ChangeType == request.ByChangeType);
+        }
 
         var totalCount = await query.CountAsync(cancellationToken);
 
-        var availableFrom = await query.MinAsync(x => (DateTime?)x.Created, cancellationToken);
-
         var changeHistories = await query
-           .OrderByDescending(x => x.Created)
+           .OrderByDescending(x => x.h.Created)
            .Skip((request.PageNumber - 1) * request.PageSize)
            .Take(request.PageSize)
            .Select(x => new ChangeHistory
            {
-               ChangeType = x.ChangeType,
-               Description = x.Description,
-               ApprenticeshipId = x.ApprenticeshipId,
-               LearnerName = x.LearnerName,
-               AppliedDate = x.AppliedDate,
-               Created = x.Created,
-               Id = x.Id,
-               EmployerName = x.EmployerName
+               ChangeType = x.h.ChangeType,
+               Description = x.h.Description,
+               ApprenticeshipId = x.h.ApprenticeshipId,
+               LearnerName = x.h.LearnerName,
+               AppliedDate = x.h.AppliedDate,
+               Created = x.h.Created,
+               Id = x.h.Id,
+               EmployerName = x.h.EmployerName
            })
            .ToListAsync(cancellationToken);
 
@@ -35,7 +68,8 @@ public class GetAllChangeHistoryForProviderQueryHandler(Lazy<ProviderCommitments
         {
             ChangeHistory = changeHistories,
             TotalCount = totalCount,
-            AvailableFrom = availableFrom
+            AvailableFrom = availableFrom,
+            EmployersToFilterBy = employersForProvider
         };
     }
 }

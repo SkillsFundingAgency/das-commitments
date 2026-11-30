@@ -37,9 +37,15 @@ public class ChangeHistoryController(IMediator mediator, ILogger<ChangeHistoryCo
     [Authorize]
     [HttpGet]
     [Route("{providerId:long}/Get-all-change-history")]
-    public async Task<IActionResult> GetChangeHistoryForAllLearnersOfProvider(long providerId, int pageNumber = 1, int pageSize = 50)
+    public async Task<IActionResult> GetChangeHistoryForAllLearnersOfProvider(
+        long providerId, 
+        int pageNumber = 1, 
+        int pageSize = 50, 
+        long? byAccountId = null, 
+        byte? byChangeType = null, 
+        string searchTerm = null)
     {
-        logger.LogInformation("Received request to get change history for all learners of provider with id {ProviderId}", providerId);
+        logger.LogInformation("Received request to get change history for learners of provider : {ProviderId}, AccountId : {byAccountId}, ChangeType : {byChangeType}", providerId, byAccountId, byChangeType);
 
         if (!ModelState.IsValid)
         {
@@ -50,12 +56,15 @@ public class ChangeHistoryController(IMediator mediator, ILogger<ChangeHistoryCo
         {
             ProviderId = providerId,
             PageNumber = pageNumber,
-            PageSize = pageSize
+            PageSize = pageSize,
+            ByAccountId = byAccountId,
+            ByChangeType = byChangeType,
+            SearchTerm = searchTerm
         });
 
         logger.LogInformation("Successfully retrieved change history for all learners of provider with id {ProviderId}", providerId);
 
-        return Ok(new GetAllChangeHistoryForProviderQueryResponse { ChangeHistory = result.ChangeHistory, TotalCount = result.TotalCount, AvailableFrom = result.AvailableFrom });
+        return Ok(new GetAllChangeHistoryForProviderQueryResponse { ChangeHistory = result.ChangeHistory, TotalCount = result.TotalCount, AvailableFrom = result.AvailableFrom, EmployersToFilterBy = result.EmployersToFilterBy });
     }
 
     [Authorize]
