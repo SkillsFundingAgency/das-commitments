@@ -88,11 +88,10 @@ public class GetAllChangeHistoryHandlerTests
     {
         var fixtures = new GetAllChangeHistoryForProviderQueryHandlerTestFixture();
         fixtures.SeedChangeHistory[0].AccountId = 1;
-        fixtures.SeedChangeHistory[0].EmployerName = "Alpha";
         fixtures.SeedChangeHistory[1].AccountId = 1;
-        fixtures.SeedChangeHistory[1].EmployerName = "Alpha";
         fixtures.SeedChangeHistory[2].AccountId = 2;
-        fixtures.SeedChangeHistory[2].EmployerName = "Beta";
+        fixtures.SetAccountName(1, "Alpha");
+        fixtures.SetAccountName(2, "Beta");
         fixtures.SeedChangeHistory.ForEach(x => x.UKPRN = fixtures.ProviderId);
 
         var response = await fixtures.GetResponse(new GetAllChangeHistoryForProviderQuery { ProviderId = fixtures.ProviderId });
@@ -105,7 +104,7 @@ public class GetAllChangeHistoryHandlerTests
     }
 
     [Test]
-    public async Task Handle_WithAccountHavingMultipleNames_ShouldUseMaxEmployerName()
+    public async Task Handle_WithAccountName_ShouldUseAccountNameForEmployerFilter()
     {
         var fixtures = new GetAllChangeHistoryForProviderQueryHandlerTestFixture();
         fixtures.SeedChangeHistory[0].AccountId = 1;
@@ -114,11 +113,12 @@ public class GetAllChangeHistoryHandlerTests
         fixtures.SeedChangeHistory[1].EmployerName = "Zeta";
         fixtures.SeedChangeHistory[2].AccountId = 1;
         fixtures.SeedChangeHistory[2].EmployerName = "Beta";
+        fixtures.SetAccountName(1, "Zeta Ltd");
 
         var response = await fixtures.GetResponse(new GetAllChangeHistoryForProviderQuery { ProviderId = fixtures.ProviderId });
 
         response.EmployersToFilterBy.Should().ContainSingle()
-            .Which.EmployerName.Should().Be("Zeta");
+            .Which.EmployerName.Should().Be("Zeta Ltd");
     }
 
     [Test]
@@ -126,11 +126,11 @@ public class GetAllChangeHistoryHandlerTests
     {
         var fixtures = new GetAllChangeHistoryForProviderQueryHandlerTestFixture();
         fixtures.SeedChangeHistory[0].AccountId = 1;
-        fixtures.SeedChangeHistory[0].EmployerName = "Zulu";
         fixtures.SeedChangeHistory[1].AccountId = 2;
-        fixtures.SeedChangeHistory[1].EmployerName = "Alpha";
         fixtures.SeedChangeHistory[2].AccountId = 3;
-        fixtures.SeedChangeHistory[2].EmployerName = "Mike";
+        fixtures.SetAccountName(1, "Zulu");
+        fixtures.SetAccountName(2, "Alpha");
+        fixtures.SetAccountName(3, "Mike");
 
         var response = await fixtures.GetResponse(new GetAllChangeHistoryForProviderQuery { ProviderId = fixtures.ProviderId });
 
@@ -160,11 +160,8 @@ public class GetAllChangeHistoryHandlerTests
     {
         var fixtures = new GetAllChangeHistoryForProviderQueryHandlerTestFixture();
         fixtures.SeedChangeHistory[0].AccountId = 1;
-        fixtures.SeedChangeHistory[0].EmployerName = "Alpha";
         fixtures.SeedChangeHistory[1].AccountId = 2;
-        fixtures.SeedChangeHistory[1].EmployerName = "Beta";
         fixtures.SeedChangeHistory[2].AccountId = 3;
-        fixtures.SeedChangeHistory[2].EmployerName = "Gamma";
 
         var response = await fixtures.GetResponse(new GetAllChangeHistoryForProviderQuery { ProviderId = fixtures.ProviderId, PageNumber = 2, PageSize = 1 });
 
@@ -230,14 +227,15 @@ public class GetAllChangeHistoryHandlerTests
     }
 
     [Test]
-    public async Task Handle_WithNonNumericSearchTerm_ShouldNotFilterByUln()
+    public async Task Handle_WithNonMatchingSearchTerm_ShouldReturnNoChangeHistory()
     {
         var fixtures = new GetAllChangeHistoryForProviderQueryHandlerTestFixture();
+        fixtures.SetUln(fixtures.SeedChangeHistory[0].ApprenticeshipId, "1111111111");
 
         var response = await fixtures.GetResponse(new GetAllChangeHistoryForProviderQuery { ProviderId = fixtures.ProviderId, SearchTerm = "not-a-uln" });
 
-        response.ChangeHistory.Should().HaveCount(fixtures.SeedChangeHistory.Count);
-        response.TotalCount.Should().Be(fixtures.SeedChangeHistory.Count);
+        response.ChangeHistory.Should().BeEmpty();
+        response.TotalCount.Should().Be(0);
     }
 
     [Test]
@@ -284,6 +282,7 @@ public class GetAllChangeHistoryHandlerTests
     {
         private readonly Fixture _autoFixture;
         private readonly Dictionary<long, string> _ulns = new();
+        private readonly Dictionary<long, string> _accountNames = new();
         public long ProviderId { get; set; }
 
         public GetAllChangeHistoryForProviderQueryHandlerTestFixture()
@@ -332,6 +331,12 @@ public class GetAllChangeHistoryHandlerTests
             return this;
         }
 
+        public GetAllChangeHistoryForProviderQueryHandlerTestFixture SetAccountName(long accountId, string name)
+        {
+            _accountNames[accountId] = name;
+            return this;
+        }
+
         public GetAllChangeHistoryForProviderQueryHandlerTestFixture SetSequentialCreatedDates()
         {
             var startDate = new DateTime(2026, 1, 1);
@@ -353,6 +358,13 @@ public class GetAllChangeHistoryHandlerTests
                 .Select(id => new Apprenticeship { Id = id, Uln = _ulns.TryGetValue(id, out var uln) ? uln : _autoFixture.Create<string>() });
 
             dbContext.Apprenticeships.AddRange(apprenticeships);
+
+            var accounts = SeedChangeHistory
+                .Select(x => x.AccountId)
+                .Distinct()
+                .Select(id => new Account(id, _autoFixture.Create<string>(), _autoFixture.Create<string>(), _accountNames.TryGetValue(id, out var name) ? name : _autoFixture.Create<string>(), DateTime.UtcNow));
+
+            dbContext.Accounts.AddRange(accounts);
 
             dbContext.SaveChanges(true);
         }

@@ -14,12 +14,18 @@ public class GetAllChangeHistoryForProviderQueryHandler(Lazy<ProviderCommitments
             .MinAsync(x => (DateTime?)x.Created, cancellationToken);
 
         var employersForProvider = await db.LearningChangeHistory
-            .Where(x => x.UKPRN == request.ProviderId)
-            .GroupBy(x => x.AccountId)
+            .Join(
+                db.Accounts,
+                h => h.AccountId,
+                a => a.Id,
+                (h, a) => new { h, a })
+            .AsNoTracking()
+            .Where(x => x.h.UKPRN == request.ProviderId)
+            .GroupBy(x => new { x.h.AccountId, x.a.Name })
             .Select(g => new EmployerFilter
             {
-                AccountId = g.Key,
-                EmployerName = g.Max(x => x.EmployerName)
+                AccountId = g.Key.AccountId,
+                EmployerName = g.Key.Name
             })
             .OrderBy(x => x.EmployerName)
             .ToListAsync(cancellationToken);
@@ -29,10 +35,7 @@ public class GetAllChangeHistoryForProviderQueryHandler(Lazy<ProviderCommitments
 
         if(!string.IsNullOrEmpty(request.SearchTerm))
         {
-            if (long.TryParse(request.SearchTerm, out var uln))
-            {
-               query = query.Where(x => x.a.Uln == request.SearchTerm);
-            }
+            query = query.Where(x => x.a.Uln == request.SearchTerm);
         }
 
         if(request.ByAccountId != null)
