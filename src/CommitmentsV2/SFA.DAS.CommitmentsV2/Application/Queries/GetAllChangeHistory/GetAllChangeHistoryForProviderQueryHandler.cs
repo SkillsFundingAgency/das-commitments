@@ -22,7 +22,7 @@ public class GetAllChangeHistoryForProviderQueryHandler(Lazy<ProviderCommitments
                 EmployerName = g.Max(x => x.EmployerName)
             })
             .OrderBy(x => x.EmployerName)
-            .ToListAsync();
+            .ToListAsync(cancellationToken);
 
         var query = db.LearningChangeHistory.Join(db.Apprenticeships, h => h.ApprenticeshipId, a => a.Id, (h, a) => new { h, a}).AsNoTracking()
            .Where(x => x.h.UKPRN == request.ProviderId);
