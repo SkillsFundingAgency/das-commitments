@@ -44,6 +44,7 @@ public static class ServiceCollectionExtensions
 
                 endpointConfiguration.Conventions().DefiningEventsAs(t =>
                     t == typeof(RecordedAct1CompletionPayment) ||
+                    t == typeof(InstalmentEmploymentVerificationCompleted) ||
                     t == typeof(RequestingPreEmploymentVerification) ||
                     t == typeof(EntityStateChangedEvent) ||
                     t == typeof(LearningWithdrawnEvent) ||
