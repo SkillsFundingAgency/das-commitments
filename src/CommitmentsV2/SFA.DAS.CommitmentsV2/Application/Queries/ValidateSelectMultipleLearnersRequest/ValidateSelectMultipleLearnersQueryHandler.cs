@@ -122,8 +122,7 @@ public class ValidateSelectMultipleLearnersQueryHandler(
     /// <summary>
     /// If it is funded by Transfer - non-levy employer doesn't need to check for the permission to create cohort.
     /// </summary>
-    /// <param name="cohortRef"></param>
-    /// <returns></returns>
+    /// <param name="cohortRef">Cohort reference</param>    
     private bool IsFundedByTransfer(string cohortRef)
     {
         if (string.IsNullOrWhiteSpace(cohortRef))
@@ -133,7 +132,7 @@ public class ValidateSelectMultipleLearnersQueryHandler(
 
         var cohortDetails = GetCohortDetails(cohortRef);
 
-        return cohortDetails.TransferSenderId.HasValue;
+        return cohortDetails?.TransferSenderId.HasValue ?? false;
     }
 
     private async Task<List<Error>> Validate(BulkUploadAddDraftApprenticeshipRequest csvRecord, long providerId, BulkReservationValidationResults reservationValidationResults, ProviderStandardResults providerStandardResults, Dictionary<string, int?> otjTrainingHours)
@@ -153,6 +152,7 @@ public class ValidateSelectMultipleLearnersQueryHandler(
                 return domainErrors;
             }
         }
+
         Cohort cohortDetails = null;
         if (!string.IsNullOrEmpty(csvRecord.CohortRef))
         {
