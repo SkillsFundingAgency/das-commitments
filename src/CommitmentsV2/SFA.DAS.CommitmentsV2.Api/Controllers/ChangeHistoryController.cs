@@ -76,7 +76,7 @@ public class ChangeHistoryController(IMediator mediator, ILogger<ChangeHistoryCo
         var filterValues = new ChangeHistorySearchFilters
         {
             SearchTerm = request.SearchTerm,
-            ProviderName = request.SelectedProvider,
+            Ukprn = request.SelectedProviderUkprn,
             Decision = request.SelectedDecision
         };
 
@@ -99,7 +99,7 @@ public class ChangeHistoryController(IMediator mediator, ILogger<ChangeHistoryCo
             TotalChangeHistory = result.TotalChangeHistory,
             PageNumber = result.PageNumber,
             AvailableFrom = result.AvailableFrom,
-            ChangeHistoryFiltersValue = new ChangeHistoryFiltersValue { ProviderNames = result.ProviderNames }
+            ChangeHistoryFiltersValue = new ChangeHistoryFiltersValue { Providers = result.Providers }
         });
     }
 }

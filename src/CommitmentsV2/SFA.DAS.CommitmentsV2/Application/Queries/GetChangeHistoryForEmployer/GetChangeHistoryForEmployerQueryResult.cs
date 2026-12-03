@@ -9,5 +9,5 @@ public class GetChangeHistoryForEmployerQueryResult
     public int TotalChangeHistory { get; set; }
     public int PageNumber { get; set; }
     public DateTime? AvailableFrom { get; set; }
-    public List<string> ProviderNames { get; set; } = [];
+    public List<ChangeHistoryProvider> Providers { get; set; } = [];
 }

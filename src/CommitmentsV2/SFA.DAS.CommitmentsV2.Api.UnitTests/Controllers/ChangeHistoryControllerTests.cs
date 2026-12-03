@@ -120,7 +120,7 @@ public class ChangeHistoryControllerTests
         getAllChangeHistoryResponse.TotalChangeHistory.Should().Be(changeHistoryQueryResult.TotalChangeHistory);
         getAllChangeHistoryResponse.PageNumber.Should().Be(changeHistoryQueryResult.PageNumber);
         getAllChangeHistoryResponse.AvailableFrom.Should().Be(changeHistoryQueryResult.AvailableFrom);
-        getAllChangeHistoryResponse.ChangeHistoryFiltersValue.ProviderNames.Should().BeEquivalentTo(changeHistoryQueryResult.ProviderNames);
+        getAllChangeHistoryResponse.ChangeHistoryFiltersValue.Providers.Should().BeEquivalentTo(changeHistoryQueryResult.Providers);
     }
 
     [Test, MoqAutoData]
@@ -146,7 +146,7 @@ public class ChangeHistoryControllerTests
         capturedQuery.SortField.Should().Be(request.SortField);
         capturedQuery.ReverseSort.Should().Be(request.ReverseSort);
         capturedQuery.SearchFilters.SearchTerm.Should().Be(request.SearchTerm);
-        capturedQuery.SearchFilters.ProviderName.Should().Be(request.SelectedProvider);
+        capturedQuery.SearchFilters.Ukprn.Should().Be(request.SelectedProviderUkprn);
         capturedQuery.SearchFilters.Decision.Should().Be(request.SelectedDecision);
     }
 

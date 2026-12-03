@@ -39,7 +39,7 @@ public class GetChangeHistoryForEmployerTests
         response.ChangeHistory.Should().BeEmpty();
         response.TotalChangeHistory.Should().Be(0);
         response.TotalChangeHistoryFound.Should().Be(0);
-        response.ProviderNames.Should().BeEmpty();
+        response.Providers.Should().BeEmpty();
     }
 
     [Test]
@@ -55,17 +55,36 @@ public class GetChangeHistoryForEmployerTests
     }
 
     [Test]
-    public async Task Handle_ShouldReturnDistinctOrderedProviderNames_IgnoringFilters()
+    public async Task Handle_ShouldReturnDistinctOrderedProviders_IgnoringFilters()
     {
         var fixtures = new GetChangeHistoryForEmployerQueryHandlerTestFixture().WithKnownData();
 
         var response = await fixtures.GetResponse(new GetChangeHistoryForEmployerQuery
         {
             AccountId = fixtures.AccountId,
-            SearchFilters = new ChangeHistorySearchFilters { ProviderName = "Provider B" }
+            SearchFilters = new ChangeHistorySearchFilters { Ukprn = GetChangeHistoryForEmployerQueryHandlerTestFixture.ProviderBUkprn }
         });
 
-        response.ProviderNames.Should().Equal("Provider A", "Provider B");
+        response.Providers.Should().BeEquivalentTo(new[]
+        {
+            new ChangeHistoryProvider { Ukprn = GetChangeHistoryForEmployerQueryHandlerTestFixture.ProviderAUkprn, Name = "Provider A" },
+            new ChangeHistoryProvider { Ukprn = GetChangeHistoryForEmployerQueryHandlerTestFixture.ProviderBUkprn, Name = "Provider B" }
+        }, options => options.WithStrictOrdering());
+    }
+
+    [Test]
+    public async Task Handle_WhenProviderNameChanged_ShouldReturnSingleProviderWithMostRecentName()
+    {
+        var fixtures = new GetChangeHistoryForEmployerQueryHandlerTestFixture().WithKnownData();
+        fixtures.SeedChangeHistory
+            .Where(x => x.UKPRN == GetChangeHistoryForEmployerQueryHandlerTestFixture.ProviderAUkprn)
+            .OrderBy(x => x.Created)
+            .First().ProviderName = "Provider A Old Name";
+
+        var response = await fixtures.GetResponse(new GetChangeHistoryForEmployerQuery { AccountId = fixtures.AccountId });
+
+        response.Providers.Should().ContainSingle(x => x.Ukprn == GetChangeHistoryForEmployerQueryHandlerTestFixture.ProviderAUkprn)
+            .Which.Name.Should().Be("Provider A");
     }
 
     [Test]
@@ -107,7 +126,7 @@ public class GetChangeHistoryForEmployerTests
         var response = await fixtures.GetResponse(new GetChangeHistoryForEmployerQuery
         {
             AccountId = fixtures.AccountId,
-            SearchFilters = new ChangeHistorySearchFilters { ProviderName = "Provider A" }
+            SearchFilters = new ChangeHistorySearchFilters { Ukprn = GetChangeHistoryForEmployerQueryHandlerTestFixture.ProviderAUkprn }
         });
 
         response.ChangeHistory.Should().HaveCount(2).And.OnlyContain(x => x.ProviderName == "Provider A");
@@ -136,7 +155,7 @@ public class GetChangeHistoryForEmployerTests
         var response = await fixtures.GetResponse(new GetChangeHistoryForEmployerQuery
         {
             AccountId = fixtures.AccountId,
-            SearchFilters = new ChangeHistorySearchFilters { ProviderName = "Provider A", Decision = LearningChangeType.AutoApproved }
+            SearchFilters = new ChangeHistorySearchFilters { Ukprn = GetChangeHistoryForEmployerQueryHandlerTestFixture.ProviderAUkprn, Decision = LearningChangeType.AutoApproved }
         });
 
         response.ChangeHistory.Should().ContainSingle().Which.LearnerName.Should().Be("John Smith");
@@ -146,6 +165,12 @@ public class GetChangeHistoryForEmployerTests
     [TestCase("LearnerName", true, new[] { "John Smith", "Bob Jones", "Alice Brown" })]
     [TestCase(null, false, new[] { "Bob Jones", "Alice Brown", "John Smith" })]
     [TestCase(null, true, new[] { "John Smith", "Alice Brown", "Bob Jones" })]
+    [TestCase("ProviderName", false, new[] { "Alice Brown", "John Smith", "Bob Jones" })]
+    [TestCase("ProviderName", true, new[] { "Bob Jones", "Alice Brown", "John Smith" })]
+    [TestCase("ChangeType", false, new[] { "John Smith", "Bob Jones", "Alice Brown" })]
+    [TestCase("ChangeType", true, new[] { "Alice Brown", "Bob Jones", "John Smith" })]
+    [TestCase("AppliedDate", false, new[] { "John Smith", "Alice Brown", "Bob Jones" })]
+    [TestCase("AppliedDate", true, new[] { "Bob Jones", "Alice Brown", "John Smith" })]
     public async Task Handle_WithSort_ShouldOrderResults(string sortField, bool reverseSort, string[] expectedOrder)
     {
         var fixtures = new GetChangeHistoryForEmployerQueryHandlerTestFixture().WithKnownData();
@@ -158,6 +183,23 @@ public class GetChangeHistoryForEmployerTests
         });
 
         response.ChangeHistory.Select(x => x.LearnerName).Should().Equal(expectedOrder);
+    }
+
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task Handle_WithAppliedDateSort_AndEqualAppliedDates_ShouldThenOrderByCreatedDescending(bool reverseSort)
+    {
+        var fixtures = new GetChangeHistoryForEmployerQueryHandlerTestFixture().WithKnownData();
+        fixtures.SeedChangeHistory.ForEach(x => x.AppliedDate = new DateTime(2025, 2, 1));
+
+        var response = await fixtures.GetResponse(new GetChangeHistoryForEmployerQuery
+        {
+            AccountId = fixtures.AccountId,
+            SortField = "AppliedDate",
+            ReverseSort = reverseSort
+        });
+
+        response.ChangeHistory.Select(x => x.LearnerName).Should().Equal("Bob Jones", "Alice Brown", "John Smith");
     }
 
     [TestCase(1, 2, 2, 1)]
@@ -213,21 +255,21 @@ public class GetChangeHistoryForEmployerTests
     }
 
     [Test]
-    public async Task Handle_WithFilters_ShouldReturnAvailableFromForFilteredResults()
+    public async Task Handle_WithFilters_ShouldReturnAvailableFromForWholeAccount()
     {
         var fixtures = new GetChangeHistoryForEmployerQueryHandlerTestFixture().WithKnownData();
 
         var response = await fixtures.GetResponse(new GetChangeHistoryForEmployerQuery
         {
             AccountId = fixtures.AccountId,
-            SearchFilters = new ChangeHistorySearchFilters { ProviderName = "Provider B" }
+            SearchFilters = new ChangeHistorySearchFilters { Ukprn = GetChangeHistoryForEmployerQueryHandlerTestFixture.ProviderBUkprn }
         });
 
-        response.AvailableFrom.Should().Be(new DateTime(2025, 1, 3));
+        response.AvailableFrom.Should().Be(new DateTime(2025, 1, 1));
     }
 
     [Test]
-    public async Task Handle_WithNoResults_ShouldReturnNullAvailableFrom()
+    public async Task Handle_WithFiltersMatchingNoResults_ShouldStillReturnAvailableFromForWholeAccount()
     {
         var fixtures = new GetChangeHistoryForEmployerQueryHandlerTestFixture().WithKnownData();
 
@@ -237,11 +279,26 @@ public class GetChangeHistoryForEmployerTests
             SearchFilters = new ChangeHistorySearchFilters { SearchTerm = "NoMatch" }
         });
 
+        response.ChangeHistory.Should().BeEmpty();
+        response.AvailableFrom.Should().Be(new DateTime(2025, 1, 1));
+    }
+
+    [Test]
+    public async Task Handle_WithNoChangeHistoryForAccount_ShouldReturnNullAvailableFrom()
+    {
+        var fixtures = new GetChangeHistoryForEmployerQueryHandlerTestFixture().GenerateChangeHistoryWithAccountId(0);
+
+        var response = await fixtures.GetResponse(new GetChangeHistoryForEmployerQuery { AccountId = fixtures.AccountId });
+
         response.AvailableFrom.Should().BeNull();
     }
 
     public class GetChangeHistoryForEmployerQueryHandlerTestFixture
     {
+        public const long ProviderAUkprn = 10000001;
+        public const long ProviderBUkprn = 10000002;
+        public const long ProviderCUkprn = 10000003;
+
         private readonly Fixture _autoFixture;
         public long AccountId { get; set; }
 
@@ -269,16 +326,16 @@ public class GetChangeHistoryForEmployerTests
 
             SeedChangeHistory =
             [
-                CreateChangeHistory(1, "John Smith", "Provider A", LearningChangeType.AutoApproved, baseDate),
-                CreateChangeHistory(2, "Alice Brown", "Provider A", LearningChangeType.EmployerRejected, baseDate.AddDays(1)),
-                CreateChangeHistory(3, "Bob Jones", "Provider B", LearningChangeType.EmployerApproved, baseDate.AddDays(2)),
-                CreateChangeHistory(4, "Other Account", "Provider C", LearningChangeType.AutoApproved, baseDate, AccountId + 1)
+                CreateChangeHistory(1, "John Smith", "Provider A", ProviderAUkprn, LearningChangeType.AutoApproved, baseDate),
+                CreateChangeHistory(2, "Alice Brown", "Provider A", ProviderAUkprn, LearningChangeType.EmployerRejected, baseDate.AddDays(1)),
+                CreateChangeHistory(3, "Bob Jones", "Provider B", ProviderBUkprn, LearningChangeType.EmployerApproved, baseDate.AddDays(2)),
+                CreateChangeHistory(4, "Other Account", "Provider C", ProviderCUkprn, LearningChangeType.AutoApproved, baseDate, AccountId + 1)
             ];
 
             return this;
         }
 
-        private LearningChangeHistory CreateChangeHistory(long apprenticeshipId, string learnerName, string providerName, LearningChangeType changeType, DateTime created, long? accountId = null)
+        private LearningChangeHistory CreateChangeHistory(long apprenticeshipId, string learnerName, string providerName, long ukprn, LearningChangeType changeType, DateTime created, long? accountId = null)
         {
             return new LearningChangeHistory
             {
@@ -287,6 +344,7 @@ public class GetChangeHistoryForEmployerTests
                 ApprenticeshipId = apprenticeshipId,
                 LearnerName = learnerName,
                 ProviderName = providerName,
+                UKPRN = ukprn,
                 ChangeType = (byte)changeType,
                 Created = created,
                 AppliedDate = created,

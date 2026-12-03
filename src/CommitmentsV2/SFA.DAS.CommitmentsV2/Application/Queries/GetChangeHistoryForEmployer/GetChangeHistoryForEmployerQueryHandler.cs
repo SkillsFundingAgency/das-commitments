@@ -13,18 +13,22 @@ public class GetChangeHistoryForEmployerQueryHandler(Lazy<ProviderCommitmentsDbC
 
         var totalChangeHistory = await accountQuery.CountAsync(cancellationToken);
 
-        var providerNames = await accountQuery
+        var providers = await accountQuery
             .Where(x => x.ProviderName != null && x.ProviderName != "")
-            .Select(x => x.ProviderName)
-            .Distinct()
-            .OrderBy(x => x)
+            .GroupBy(x => x.UKPRN)
+            .Select(g => new ChangeHistoryProvider
+            {
+                Ukprn = g.Key,
+                Name = g.OrderByDescending(x => x.Created).Select(x => x.ProviderName).First()
+            })
+            .OrderBy(x => x.Name)
             .ToListAsync(cancellationToken);
 
         var filteredQuery = ApplyFilters(accountQuery, dbContext.Value.Apprenticeships, request.SearchFilters);
 
         var totalChangeHistoryFound = await filteredQuery.CountAsync(cancellationToken);
 
-        var availableFrom = await filteredQuery.MinAsync(x => (DateTime?)x.Created, cancellationToken);
+        var availableFrom = await accountQuery.MinAsync(x => (DateTime?)x.Created, cancellationToken);
 
         var orderedQuery = ApplySort(filteredQuery, request.SortField, request.ReverseSort);
 
@@ -61,7 +65,7 @@ public class GetChangeHistoryForEmployerQueryHandler(Lazy<ProviderCommitmentsDbC
             TotalChangeHistory = totalChangeHistory,
             PageNumber = selectedPageNumber,
             AvailableFrom = availableFrom,
-            ProviderNames = providerNames
+            Providers = providers
         };
     }
 
@@ -79,9 +83,10 @@ public class GetChangeHistoryForEmployerQueryHandler(Lazy<ProviderCommitmentsDbC
                 || apprenticeships.Any(a => a.Id == x.ApprenticeshipId && a.Uln == searchTerm));
         }
 
-        if (!string.IsNullOrWhiteSpace(filters.ProviderName))
+        if (filters.Ukprn.HasValue)
         {
-            query = query.Where(x => x.ProviderName == filters.ProviderName);
+            var ukprn = filters.Ukprn.Value;
+            query = query.Where(x => x.UKPRN == ukprn);
         }
 
         if (filters.Decision.HasValue)
@@ -100,7 +105,7 @@ public class GetChangeHistoryForEmployerQueryHandler(Lazy<ProviderCommitmentsDbC
             "learnername" => reverseSort ? query.OrderByDescending(x => x.LearnerName).ThenByDescending(x => x.Created) : query.OrderBy(x => x.LearnerName).ThenByDescending(x => x.Created),
             "providername" => reverseSort ? query.OrderByDescending(x => x.ProviderName).ThenByDescending(x => x.Created) : query.OrderBy(x => x.ProviderName).ThenByDescending(x => x.Created),
             "changetype" => reverseSort ? query.OrderByDescending(x => x.ChangeType).ThenByDescending(x => x.Created) : query.OrderBy(x => x.ChangeType).ThenByDescending(x => x.Created),
-            "applieddate" => reverseSort ? query.OrderBy(x => x.AppliedDate) : query.OrderByDescending(x => x.AppliedDate),
+            "applieddate" => reverseSort ? query.OrderByDescending(x => x.AppliedDate).ThenByDescending(x => x.Created) : query.OrderBy(x => x.AppliedDate).ThenByDescending(x => x.Created),
             _ => reverseSort ? query.OrderBy(x => x.Created) : query.OrderByDescending(x => x.Created)
         };
     }
