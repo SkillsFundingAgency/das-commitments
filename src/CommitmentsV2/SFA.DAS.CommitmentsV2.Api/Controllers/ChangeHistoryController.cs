@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using SFA.DAS.CommitmentsV2.Api.Extensions;
+using SFA.DAS.CommitmentsV2.Api.Types.Requests;
 using SFA.DAS.CommitmentsV2.Api.Types.Responses;
 using SFA.DAS.CommitmentsV2.Application.Queries.GetAllChangeHistory;
 using SFA.DAS.CommitmentsV2.Application.Queries.GetChangeHistory;
@@ -61,7 +62,7 @@ public class ChangeHistoryController(IMediator mediator, ILogger<ChangeHistoryCo
     [Authorize]
     [HttpGet]
     [Route("employer/{accountId:long}/change-history")]
-    public async Task<IActionResult> GetChangeHistoryForEmployer(long accountId)
+    public async Task<IActionResult> GetChangeHistoryForEmployer(long accountId, [FromQuery] GetChangeHistoryForEmployerRequest request)
     {
         logger.LogInformation("Received request to get change history for all learners of employer with id {accountId}", accountId);
 
@@ -70,13 +71,35 @@ public class ChangeHistoryController(IMediator mediator, ILogger<ChangeHistoryCo
             return BadRequest(ModelState.CreateErrorResponse());
         }
 
+        request ??= new GetChangeHistoryForEmployerRequest();
+
+        var filterValues = new ChangeHistorySearchFilters
+        {
+            SearchTerm = request.SearchTerm,
+            Ukprn = request.SelectedProviderUkprn,
+            Decision = request.SelectedDecision
+        };
+
         var result = await mediator.Send(new GetChangeHistoryForEmployerQuery
         {
-            AccountId = accountId
+            AccountId = accountId,
+            PageNumber = request.PageNumber,
+            PageItemCount = request.PageItemCount,
+            SortField = request.SortField,
+            ReverseSort = request.ReverseSort,
+            SearchFilters = filterValues
         });
 
         logger.LogInformation("Successfully retrieved change history for all learners of employer with id {AccountId}", accountId);
 
-        return Ok(new GetChangeHistoryForEmployerResponse { ChangeHistory = result.ChangeHistory });
+        return Ok(new GetChangeHistoryForEmployerResponse
+        {
+            ChangeHistory = result.ChangeHistory,
+            TotalNumberOfRecords = result.TotalChangeHistoryFound,
+            TotalChangeHistory = result.TotalChangeHistory,
+            PageNumber = result.PageNumber,
+            AvailableFrom = result.AvailableFrom,
+            ChangeHistoryFiltersValue = new ChangeHistoryFiltersValue { Providers = result.Providers }
+        });
     }
 }
