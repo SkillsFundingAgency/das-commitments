@@ -2,6 +2,7 @@
 using SFA.DAS.CommitmentsV2.Application.Commands.BulkUploadAddDraftApprenticeships;
 using SFA.DAS.CommitmentsV2.Domain.Entities;
 using SFA.DAS.CommitmentsV2.Domain.Interfaces;
+using SFA.DAS.CommitmentsV2.Extensions;
 using SFA.DAS.CommitmentsV2.Shared.Interfaces;
 
 namespace SFA.DAS.CommitmentsV2.Mapping.BulkUpload;
@@ -26,7 +27,7 @@ public class BulkUploadAddDraftApprenticeshipRequestToDraftApprenticeshipDetails
                 DateOfBirth = source.DateOfBirth,
                 Reference = source.ProviderRef,
                 ReservationId = source.ReservationId,
-                DeliveryModel = Types.DeliveryModel.Regular,
+                DeliveryModel = source.DeliveryModel ?? Types.DeliveryModel.Regular,
                 RecognisePriorLearning = source.RecognisePriorLearning,
                 TrainingTotalHours = source.TrainingTotalHours,
                 DurationReducedByHours = source.TrainingHoursReduction,
@@ -36,7 +37,8 @@ public class BulkUploadAddDraftApprenticeshipRequestToDraftApprenticeshipDetails
                 TrainingPrice = source.TrainingPrice,
                 EndPointAssessmentPrice = source.EndPointAssessmentPrice,
                 ActualStartDate = source.ActualStartDate,
-                LearnerDataId = source.LearnerDataId
+                LearnerDataId = source.LearnerDataId,
+                OnServicePayments = source.OnServicePayments,
             };
             await MapTrainingProgramme(source, result);
             
@@ -51,9 +53,8 @@ public class BulkUploadAddDraftApprenticeshipRequestToDraftApprenticeshipDetails
         var trainingProgrammeTask = GetCourse(source.CourseCode, source.StartDate);
         var trainingProgramme = await trainingProgrammeTask;
         result.TrainingProgramme = trainingProgramme;
-        result.TrainingCourseVersion = trainingProgramme?.Version;
-        result.TrainingCourseVersionConfirmed = trainingProgramme?.ProgrammeType == Types.ProgrammeType.Standard;
-        result.StandardUId = trainingProgramme?.StandardUId;
+        result.ApplyTrainingCourseVersion(source.TrainingCourseVersion, source.StandardUId,
+            populateStandardVersion: true);
     }
 
     private Task<TrainingProgramme> GetCourse(string courseCode, DateTime? startDate)

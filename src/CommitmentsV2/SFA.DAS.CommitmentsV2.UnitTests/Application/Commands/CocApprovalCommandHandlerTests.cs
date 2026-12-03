@@ -899,6 +899,72 @@ public class CocApprovalCommandHandlerTests
         _notifyProviderService.Verify(x => x.NotifyProvider(It.IsAny<long>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
     }
 
+    [Test]
+    public async Task Handle_WhenSingleInitialPriceMatchesHistoryMonth_MarksPendingPriceAsReversal()
+    {
+        var learningKey = Guid.NewGuid();
+        var price = CreateCocApprovalItem(learningKey, field: nameof(CocChangeField.Prices));
+        await _dbContext.CocApprovalItems.AddAsync(price);
+        await _dbContext.SaveChangesAsync();
+
+        var details = DetailsWithHistory(learningKey);
+        details.Apprenticeship.PriceHistory =
+        [
+            new PriceHistory { FromDate = new DateTime(2026, 8, 1), Cost = 5500, TrainingPrice = 5000, AssessmentPrice = 500 }
+        ];
+        SetupRules(details, new CocApprovalResult { Status = CocApprovalResultStatus.Complete, Items = [] });
+
+        var result = await _sut.Handle(new CocApprovalCommand
+        {
+            Action = AggregationAction.CreateNew,
+            LearningKey = learningKey,
+            CocApprovalDetails = details,
+            NewPrices = [new PriceRecord { EffectiveFrom = new DateTime(2026, 8, 15), TrainingPrice = 5000, AssessmentPrice = 500 }]
+        }, CancellationToken.None);
+
+        price.Status.Should().Be(CocApprovalItemStatus.Reversal);
+        _dbContext.CocApprovalItems.Count(item => item.Field == nameof(CocChangeField.Prices)).Should().Be(1);
+        result.Items.Should().ContainSingle(item => item.Field == CocChangeField.Prices && item.Status == CocApprovalItemStatus.Reversal);
+        _messageSession.Verify(x => x.Send(It.IsAny<StoreLearningHistoryCommand>(), It.IsAny<SendOptions>()), Times.Never);
+        _notifyProviderService.Verify(x => x.NotifyProvider(It.IsAny<long>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Test]
+    public async Task Handle_WhenStartDateIsAutoRejected_AutoRejectsPendingPriceChange()
+    {
+        var learningKey = Guid.NewGuid();
+        var details = DetailsWithHistory(learningKey);
+        details.Apprenticeship.PriceHistory =
+        [
+            new PriceHistory { FromDate = new DateTime(2026, 8, 1), Cost = 5500, TrainingPrice = 5000, AssessmentPrice = 500 }
+        ];
+        SetupRules(details, new CocApprovalResult
+        {
+            Status = CocApprovalResultStatus.Complete,
+            Items = [new CocUpdateResult { Field = CocChangeField.StartDate, Status = CocApprovalItemStatus.AutoRejected }]
+        });
+
+        var result = await _sut.Handle(new CocApprovalCommand
+        {
+            Action = AggregationAction.CreateNew,
+            LearningKey = learningKey,
+            CocApprovalDetails = details,
+            NewPrices = [new PriceRecord { EffectiveFrom = new DateTime(2026, 7, 15), TrainingPrice = 5000, AssessmentPrice = 500 }]
+        }, CancellationToken.None);
+
+        await _dbContext.SaveChangesAsync();
+
+        var rejectedPrice = _dbContext.CocApprovalItems.Single(item => item.Field == nameof(CocChangeField.Prices));
+        rejectedPrice.Status.Should().Be(CocApprovalItemStatus.AutoRejected);
+        rejectedPrice.Reason.Should().Be(PriceChangeDecider.StartDateRejectedReason);
+        result.Items.Should().ContainSingle(item =>
+            item.Field == CocChangeField.Prices
+            && item.Status == CocApprovalItemStatus.AutoRejected
+            && item.Reason == PriceChangeDecider.StartDateRejectedReason);
+        _dbContext.CocApprovalItems.Should().NotContain(item => item.Field == nameof(CocChangeField.Prices) && item.Status == CocApprovalItemStatus.Pending);
+        _notifyProviderService.Verify(x => x.NotifyProvider(It.IsAny<long>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
     [TestCase(1200, 900)]
     [TestCase(1200, 0)]
     [TestCase(1200, -1)]
@@ -1001,6 +1067,41 @@ public class CocApprovalCommandHandlerTests
         rejected.Reason.Should().Be(PriceChangeDecider.NonPositivePriceReason);
         result.Items.Should().ContainSingle(item => item.Field == CocChangeField.Prices && item.Status == CocApprovalItemStatus.AutoRejected && item.Reason == PriceChangeDecider.NonPositivePriceReason);
         _messageSession.Verify(x => x.Send(It.Is<StoreLearningHistoryCommand>(command => command.Description == PriceChangeDecider.NonPositivePriceReason), It.IsAny<SendOptions>()), Times.Once);
+        _notifyProviderService.Verify(x => x.NotifyProvider(details.ProviderId, "hashed-apprenticeship", "ProviderRequestRejectedNotification", null), Times.Once);
+    }
+
+    [Test]
+    public async Task Handle_WhenLatestPriceTotalExceedsMaximum_SupersedesPendingPriceAndStoresAutoRejected()
+    {
+        var learningKey = Guid.NewGuid();
+        var price = CreateCocApprovalItem(learningKey, field: nameof(CocChangeField.Prices));
+        await _dbContext.CocApprovalItems.AddAsync(price);
+        await _dbContext.SaveChangesAsync();
+
+        var details = DetailsWithHistory(learningKey);
+        SetupRules(details, new CocApprovalResult { Status = CocApprovalResultStatus.Complete, Items = [] });
+
+        var result = await _sut.Handle(new CocApprovalCommand
+        {
+            Action = AggregationAction.CreateNew,
+            LearningKey = learningKey,
+            CocApprovalDetails = details,
+            NewPrices = [new PriceRecord { EffectiveFrom = new DateTime(2025, 9, 1), TrainingPrice = 100000, AssessmentPrice = 1 }]
+        }, CancellationToken.None);
+
+        await _dbContext.SaveChangesAsync();
+
+        price.Status.Should().Be(CocApprovalItemStatus.Superseded);
+        var rejected = _dbContext.CocApprovalItems.Single(item => item.Status == CocApprovalItemStatus.AutoRejected);
+        rejected.Field.Should().Be(nameof(CocChangeField.Prices));
+        rejected.Reason.Should().Be(PriceChangeDecider.MaximumPriceReason);
+        result.Items.Should().ContainSingle(item =>
+            item.Field == CocChangeField.Prices
+            && item.Status == CocApprovalItemStatus.AutoRejected
+            && item.Reason == PriceChangeDecider.MaximumPriceReason);
+        _messageSession.Verify(x => x.Send(
+            It.Is<StoreLearningHistoryCommand>(command => command.Description == PriceChangeDecider.MaximumPriceReason),
+            It.IsAny<SendOptions>()), Times.Once);
         _notifyProviderService.Verify(x => x.NotifyProvider(details.ProviderId, "hashed-apprenticeship", "ProviderRequestRejectedNotification", null), Times.Once);
     }
 
