@@ -67,6 +67,7 @@ public class GetApprenticeshipResponseMapper : IMapper<GetApprenticeshipQueryRes
             LearningType = source.LearningType,
             EmployerVerificationStatus = (int?)source.EmployerVerificationStatus,
             EmployerVerificationNotes = source.EmployerVerificationNotes,
+            HiringPaymentStatus = source.HiringPaymentStatus,
             HasChangeHistory = source.HasChangeHistory,
             HasUnacknowledgedInvalidIlrChanges = source.HasUnacknowledgedInvalidIlrChanges,
             HasUnacknowledgedDeclinedChanges = source.HasUnacknowledgedDeclinedChanges,
