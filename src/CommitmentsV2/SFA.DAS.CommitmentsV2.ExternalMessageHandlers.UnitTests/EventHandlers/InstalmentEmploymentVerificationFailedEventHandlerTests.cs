@@ -87,13 +87,17 @@ public class InstalmentEmploymentVerificationFailedEventHandlerTests
     }
 
     [Test]
-    public async Task Handle_WhenInstalmentNumberIsUnsupported_Fails()
+    public async Task Handle_WhenInstalmentNumberIsUnsupported_FailsWithoutUpdatingHiringPayment()
     {
         _message.InstalmentNumber = 3;
         await SeedApprenticeship();
-        await SeedHiringPayment(HiringPaymentStatus.PassedPreEmploymentCheck);
+        var existing = await SeedHiringPayment(HiringPaymentStatus.PassedPreEmploymentCheck);
 
         Assert.ThrowsAsync<DomainException>(HandleAndSave);
+
+        var saved = await _db.HiringPayments.SingleAsync();
+        saved.Status.Should().Be(existing.Status);
+        saved.Updated.Should().Be(existing.Updated);
     }
 
     private async Task<HiringPayment> SeedHiringPayment(HiringPaymentStatus status)

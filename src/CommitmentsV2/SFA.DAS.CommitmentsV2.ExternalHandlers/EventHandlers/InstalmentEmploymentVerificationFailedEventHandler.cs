@@ -27,12 +27,6 @@ public class InstalmentEmploymentVerificationFailedEventHandler(
 
         var db = dbContext.Value;
 
-        var apprenticeship = await db.Apprenticeships.FindAsync(message.ApprenticeshipId);
-        if (apprenticeship == null)
-        {
-            throw new DomainException(nameof(apprenticeship), $"Apprenticeship with Id {message.ApprenticeshipId} not found.");
-        }
-
         var hiringPayment = await db.HiringPayments.FindAsync(message.ApprenticeshipId);
         if (hiringPayment == null)
         {
