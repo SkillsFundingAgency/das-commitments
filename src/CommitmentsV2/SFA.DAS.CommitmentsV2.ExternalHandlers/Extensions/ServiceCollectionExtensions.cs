@@ -4,7 +4,6 @@ using NServiceBus;
 using NServiceBus.ObjectBuilder.MSDependencyInjection;
 using SFA.DAS.CommitmentsV2.Configuration;
 using SFA.DAS.CommitmentsV2.Extensions;
-using SFA.DAS.CommitmentsV2.ExternalHandlers.EventHandlers;
 using SFA.DAS.CommitmentsV2.Messages.Events;
 using SFA.DAS.Learning.Types;
 using SFA.DAS.NServiceBus.Configuration;
@@ -45,6 +44,7 @@ public static class ServiceCollectionExtensions
                 endpointConfiguration.Conventions().DefiningEventsAs(t =>
                     t == typeof(RecordedAct1CompletionPayment) ||
                     t == typeof(RequestingPreEmploymentVerification) ||
+                    t == typeof(InstalmentEmploymentVerificationFailed) ||
                     t == typeof(EntityStateChangedEvent) ||
                     t == typeof(LearningWithdrawnEvent) ||
                     t == typeof(LearningPausedEvent) ||
