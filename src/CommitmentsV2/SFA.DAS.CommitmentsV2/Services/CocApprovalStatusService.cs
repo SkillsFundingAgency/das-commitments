@@ -78,6 +78,11 @@ public class CocApprovalStatusService(
 
     private async Task<CocUpdateResult> DetermineApprovalStatusesForCocApprovalStartDateField(CocUpdates updates, Apprenticeship apprenticeship, Course course)
     {
+        if (SubmittedStartDateMatchesCurrentApprenticeshipStart(updates.StartDate.New, apprenticeship))
+        {
+            return new CocUpdateResult { Field = CocChangeField.StartDate, Status = CocApprovalItemStatus.AutoApproved };
+        }
+
         // Validation is on StartDate (or StartDate), which is the 1st of the month (01-MM-YYYY) derived from the ActualStartDate coming from ILR.
         // The only exception is when we are comparing for the Course - LARS EffectiveFrom and EffectiveTo dates, which are based on the ActualStartDate (DD-MM-YYYY) coming from ILR. 
         var startDateNew = updates.StartDate.New.HasValue ? new DateTime(updates.StartDate.New.Value.Year, updates.StartDate.New.Value.Month, 1) : DateTime.MinValue;
@@ -144,6 +149,14 @@ public class CocApprovalStatusService(
         }
 
         return new CocUpdateResult { Field = CocChangeField.StartDate, Status = CocApprovalItemStatus.Pending };
+    }
+
+    private static bool SubmittedStartDateMatchesCurrentApprenticeshipStart(DateTime? submittedStartDate, Apprenticeship apprenticeship)
+    {
+        var currentStartDate = apprenticeship.ActualStartDate ?? apprenticeship.StartDate;
+        return submittedStartDate.HasValue
+            && currentStartDate.HasValue
+            && submittedStartDate.Value.Date == currentStartDate.Value.Date;
     }
 
     private static (int MinimumAge, int MaximumAge) GetAgeLimits(Course course)
