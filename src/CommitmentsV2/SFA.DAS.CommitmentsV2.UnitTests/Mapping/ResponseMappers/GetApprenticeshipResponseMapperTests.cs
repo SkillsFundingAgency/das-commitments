@@ -146,6 +146,26 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Mapping.ResponseMappers
         }
 
         [Test]
+        public async Task HiringPaymentStatusIsMappedCorrectly()
+        {
+            _source.HiringPaymentStatus = (int)HiringPaymentStatus.EligibleForFirstPayment;
+
+            _result = await _mapper.Map(TestHelper.Clone(_source));
+
+            _result.HiringPaymentStatus.Should().Be(_source.HiringPaymentStatus);
+        }
+
+        [Test]
+        public async Task HiringPaymentStatusIsNullWhenNotSet()
+        {
+            _source.HiringPaymentStatus = null;
+
+            _result = await _mapper.Map(TestHelper.Clone(_source));
+
+            _result.HiringPaymentStatus.Should().BeNull();
+        }
+
+        [Test]
         public void WithdrawnReasonCodeIsMappedCorrectly()
         {
             _result.WithdrawnReasonCode.Should().Be(_source.WithdrawnReasonCode);

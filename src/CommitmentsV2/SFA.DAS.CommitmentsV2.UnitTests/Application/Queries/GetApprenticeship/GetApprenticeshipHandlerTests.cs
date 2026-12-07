@@ -58,6 +58,24 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Application.Queries.GetApprenticeship
         }
 
         [Test]
+        public async Task Handle_WhenHiringPaymentExists_ThenShouldReturnHiringPaymentStatus()
+        {
+            await _fixture.SetHiringPaymentStatus(HiringPaymentStatus.EligibleForFirstPayment);
+
+            var result = await _fixture.Handle();
+
+            result.HiringPaymentStatus.Should().Be((int)HiringPaymentStatus.EligibleForFirstPayment);
+        }
+
+        [Test]
+        public async Task Handle_WhenHiringPaymentDoesNotExist_ThenShouldReturnNullHiringPaymentStatus()
+        {
+            var result = await _fixture.Handle();
+
+            result.HiringPaymentStatus.Should().BeNull();
+        }
+
+        [Test]
         public async Task Handle_WhenCourseCodeIsEmpty_ThenShouldDefaultLearningTypeToApprenticeship()
         {
             await _fixture.ClearCourseCode();
@@ -262,6 +280,17 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Application.Queries.GetApprenticeship
             {
                 Apprenticeship.CourseCode = string.Empty;
                 _db.Apprenticeships.Update(Apprenticeship);
+                await _db.SaveChangesAsync();
+            }
+
+            public async Task SetHiringPaymentStatus(HiringPaymentStatus status)
+            {
+                _db.HiringPayments.Add(new HiringPayment
+                {
+                    ApprenticeshipId = ApprenticeshipId,
+                    Created = DateTime.UtcNow,
+                    Status = status
+                });
                 await _db.SaveChangesAsync();
             }
 
