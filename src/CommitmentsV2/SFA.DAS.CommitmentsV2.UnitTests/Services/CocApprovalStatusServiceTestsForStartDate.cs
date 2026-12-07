@@ -31,6 +31,46 @@ public class CocApprovalStatusServiceTestsForStartDate
     }
 
     [Test]
+    public async Task DetermineCocUpdateStatuses_ShouldAutoApproveStartDate_WhenNewDateMatchesCurrentActualStartDate()
+    {
+        var actualStartDate = new DateTime(2026, 8, 15);
+        var approvalDetails = CreateStartDateApprovalDetails(actualStartDate);
+        approvalDetails.Updates.StartDate.Old = new DateTime(2026, 7, 15);
+        approvalDetails.Apprenticeship.StartDate = new DateTime(2026, 8, 1);
+        approvalDetails.Apprenticeship.ActualStartDate = actualStartDate;
+
+        var result = await _service.DetermineCocUpdateStatuses(approvalDetails.Updates, approvalDetails.Apprenticeship, approvalDetails.Course);
+
+        result.Should().ContainSingle(x => x.Field == CocChangeField.StartDate && x.Status == CocApprovalItemStatus.AutoApproved && x.Reason == null);
+        _cocApprovalStartDateValidationRulesMock.Verify(x => x.IsStartDateBeforeAbsoluteMinimum(It.IsAny<DateTime>()), Times.Never);
+    }
+
+    [Test]
+    public async Task DetermineCocUpdateStatuses_ShouldAutoApproveStartDate_WhenActualStartDateIsMissingAndNewDateMatchesStartDate()
+    {
+        var startDate = new DateTime(2026, 8, 1);
+        var approvalDetails = CreateStartDateApprovalDetails(startDate);
+        approvalDetails.Apprenticeship.StartDate = startDate;
+        approvalDetails.Apprenticeship.ActualStartDate = null;
+
+        var result = await _service.DetermineCocUpdateStatuses(approvalDetails.Updates, approvalDetails.Apprenticeship, approvalDetails.Course);
+
+        result.Should().ContainSingle(x => x.Field == CocChangeField.StartDate && x.Status == CocApprovalItemStatus.AutoApproved);
+    }
+
+    [Test]
+    public async Task DetermineCocUpdateStatuses_ShouldReturnPendingStartDate_WhenNewDateDiffersFromCurrentActualStartDate()
+    {
+        var approvalDetails = CreateStartDateApprovalDetails(new DateTime(2026, 9, 15));
+        approvalDetails.Apprenticeship.StartDate = new DateTime(2026, 8, 1);
+        approvalDetails.Apprenticeship.ActualStartDate = new DateTime(2026, 8, 15);
+
+        var result = await _service.DetermineCocUpdateStatuses(approvalDetails.Updates, approvalDetails.Apprenticeship, approvalDetails.Course);
+
+        result.Should().ContainSingle(x => x.Field == CocChangeField.StartDate && x.Status == CocApprovalItemStatus.Pending);
+    }
+
+    [Test]
     public async Task DetermineCocUpdateStatuses_ShouldReturnPendingStartDate_WhenAllValidationRulesPass()
     {
         var plannedStartDate = new DateTime(2027, 1, 1);
