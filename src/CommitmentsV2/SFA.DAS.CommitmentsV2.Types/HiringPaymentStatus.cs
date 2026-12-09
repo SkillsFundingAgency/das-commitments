@@ -8,5 +8,6 @@ public enum HiringPaymentStatus :short
     EligibleForFirstPayment = 4,
     IneligibleForFirstPayment = 5,
     EligibleForSecondPayment = 6,
-    IneligibleForSecondPayment = 7
+    IneligibleForSecondPayment = 7,
+    PreEmploymentVerificationFailed = 8
 }

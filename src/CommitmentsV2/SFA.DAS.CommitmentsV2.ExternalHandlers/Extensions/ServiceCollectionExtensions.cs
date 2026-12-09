@@ -46,6 +46,7 @@ public static class ServiceCollectionExtensions
                     t == typeof(RecordedAct1CompletionPayment) ||
                     t == typeof(RequestingPreEmploymentVerification) ||
                     t == typeof(PreEmploymentVerificationCompleted) ||
+                    t == typeof(PreEmploymentVerificationFailed) ||
                     t == typeof(EntityStateChangedEvent) ||
                     t == typeof(LearningWithdrawnEvent) ||
                     t == typeof(LearningPausedEvent) ||
