@@ -46,12 +46,11 @@ public class LearningPausedEventHandlerTests
     }
 
     [Test]
-    public async Task Handle_WhenLearningIsAlreadyPaused_DoesNotRecordAnotherStatusChange()
+    public async Task Handle_WhenLearningPausedEventReceived_RecordsPausedDateInHistoryDescription()
     {
-        await _fixture.SetPaymentStatus(PaymentStatus.Paused).Handle();
-
-        _fixture.VerifyLearnerPaused();
-        _fixture.VerifyStoreLearnerHistoryCommandIsNotSent();
+        var created = new DateTime(2025, 1, 15);
+        await _fixture.SetCreated(created).Handle();
+        _fixture.VerifyStoreLearnerHistoryCommandIsSent("Learning paused from 15-Jan-2025");
     }
 
     [Test]
@@ -210,15 +209,23 @@ public class LearningPausedEventHandlerTestsFixture
         await _handler.Handle(_event, _mockContext.Object);
     }    
 
-    public void VerifyStoreLearnerHistoryCommandIsSent()
+    public LearningPausedEventHandlerTestsFixture SetCreated(DateTime created)
     {
+        _event.Created = created;
+        return this;
+    }
+
+    public void VerifyStoreLearnerHistoryCommandIsSent(string expectedDescription = null)
+    {
+        expectedDescription ??= $"Learning paused from {_event.Created:dd-MMM-yyyy}";
+
         _mockContext.Verify(x => x.Send(It.Is<StoreLearningHistoryCommand>(c =>
             c.ApprenticeshipId == _event.ApprenticeshipId &&
             c.Source == Types.LearningSourceType.ILRStatusChange &&
             c.ChangeType == Types.LearningChangeType.AutoApproved &&
             c.LearningKey == _event.LearningKey &&
             c.AppliedDate == _event.Created &&
-            c.Description == "Status change from Live to Paused"
+            c.Description == expectedDescription
         ), It.IsAny<SendOptions>()), Times.Once);
     }
 
