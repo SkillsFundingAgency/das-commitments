@@ -15,12 +15,10 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Application.Commands
     [Parallelizable]
     public class PriorLearningDataHandlerTests
     {
-        PriorLearningDataHandlerTestsFixture fixture;
-
         [Test]
         public async Task Handle_WhenAllFieldsAreBlank_Then_AcceptNullData()
         {
-            fixture = new PriorLearningDataHandlerTestsFixture();
+            var fixture = new PriorLearningDataHandlerTestsFixture();
             await fixture.Handle();
 
             fixture.Exception.Should().NotBeNull();
@@ -32,7 +30,7 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Application.Commands
         [TestCase(10000, "Total off-the-job training time for this apprenticeship standard must be 9,999 hours or less")]
         public async Task Handle_WhenTrainingTotalHoursAreInvalid(int trainingTotalHours, string error)
         {
-            fixture = new PriorLearningDataHandlerTestsFixture
+            var fixture = new PriorLearningDataHandlerTestsFixture
             {
                 Command =
                 {
@@ -56,7 +54,7 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Application.Commands
         [TestCase(10000, "Total reduction in off-the-job training time due to RPL must be 9999 hours or less")]
         public async Task Handle_WhenDurationReducedByHoursAreInvalid(int durationReducedByHours, string error)
         {
-            fixture = new PriorLearningDataHandlerTestsFixture
+            var fixture = new PriorLearningDataHandlerTestsFixture
             {
                 Command =
                 {
@@ -78,7 +76,7 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Application.Commands
         [TestCase(800, 700, "The remaining off-the-job training is below the minimum 187 hours required for funding. Check if the RPL reduction is too high")]
         public async Task Handle_WhenTrainTotalHoursWithDurationReducedByHoursAreInvalid(int trainingTotalHours, int durationReducedByHours, string error)
         {
-            fixture = new PriorLearningDataHandlerTestsFixture
+            var fixture = new PriorLearningDataHandlerTestsFixture
             {
                 Command =
                 {
@@ -102,7 +100,7 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Application.Commands
         [TestCase(261, "Reduction in duration must be 260 weeks or less")]
         public async Task Handle_WhenDurationReducedIsSetIncorrectly_ExceptionIsThrown(int? durationReducedBy, string error)
         {
-            fixture = new PriorLearningDataHandlerTestsFixture
+            var fixture = new PriorLearningDataHandlerTestsFixture
             {
                 Command =
                 {
@@ -124,7 +122,7 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Application.Commands
         [TestCase(261, "Reduction in duration should not have a value")]
         public async Task Handle_WhenDurationReducedIsNotExpectedToBeSet_ExceptionIsThrown(int? durationReducedBy, string error)
         {
-            fixture = new PriorLearningDataHandlerTestsFixture
+            var fixture = new PriorLearningDataHandlerTestsFixture
             {
                 Command =
                 {
@@ -148,7 +146,7 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Application.Commands
         [TestCase(18001, "Total price reduction due to RPL must be 18,000 or less")]
         public async Task Handle_WhenPriceReducedIsInvalid_ExceptionIsThrown(int? priceReducedBy, string error)
         {
-            fixture = new PriorLearningDataHandlerTestsFixture
+            var fixture = new PriorLearningDataHandlerTestsFixture
             {
                 Command =
                 {
@@ -170,7 +168,7 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Application.Commands
         [TestCase(false)]
         public async Task Handle_WhenRecognisePriorLearningIsNotTrue_ExceptionIsThrown(bool? value)
         {
-            fixture = await new PriorLearningDataHandlerTestsFixture().WithRecognisePriorLearningSetTo(value);
+            var fixture = await new PriorLearningDataHandlerTestsFixture().WithRecognisePriorLearningSetTo(value);
             await fixture.Handle();
 
             fixture.VerifyException<DomainException>();
@@ -181,7 +179,7 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Application.Commands
         [Test]
         public async Task Handle_WhenRplData_is_Valid(bool isDurationReducedByRpl, int? durationReducedBy)
         {
-            fixture = new PriorLearningDataHandlerTestsFixture
+            var fixture = new PriorLearningDataHandlerTestsFixture
             {
                 Command =
                 {
