@@ -21,6 +21,8 @@ public class BulkUploadAddDraftApprenticeshipRequest
     public string UserId { get; set; }
     public long ProviderId { get; set; }
     public string CourseCode { get; set; }
+    public string TrainingCourseVersion { get; set; }
+    public string StandardUId { get; set; }
     public DeliveryModel? DeliveryModel { get; set; }
     public DateTime? StartDate => GetDate(StartDateAsString, "yyyy-MM-dd", true);
     public string StartDateAsString { get; set; }
@@ -154,4 +156,5 @@ public class BulkUploadAddDraftApprenticeshipRequest
     public int? EndPointAssessmentPrice { get; set; }
     public DateTime? ActualStartDate { get; set; }
     public long? LearnerDataId { get; set; }
+    public bool? OnServicePayments { get; set; }
 }

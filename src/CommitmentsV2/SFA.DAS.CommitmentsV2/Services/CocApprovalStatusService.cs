@@ -39,8 +39,11 @@ public class CocApprovalStatusService(
         if (updates.PlannedEndDate != null)
         {
             logger.LogInformation("Change of PlannedEndDate detected");
-            var list = await DetermineStatusOfCourseDates(updates, apprenticeship).ToListAsync();
-            updateResults.AddRange(list);
+            updateResults.Add(new CocUpdateResult
+            {
+                Field = CocChangeField.PlannedEndDate,
+                Status = CocApprovalItemStatus.AutoApproved
+            });
         }
 
         if (updates.Firstname != null)
@@ -64,56 +67,6 @@ public class CocApprovalStatusService(
         return updateResults;
     }
 
-    private async IAsyncEnumerable<CocUpdateResult> DetermineStatusOfCourseDates(CocUpdates updates, Apprenticeship apprenticeship)
-    {
-        if (updates.PlannedEndDate != null)
-        {
-            if (updates.PlannedEndDate.Old != apprenticeship.EndDate)
-            {
-                logger.LogWarning("Old planned end date from changes does not match apprenticeship end date");
-            }
-
-            var newPlannedEndDate = CreateDateAsFirstOfMonth(updates.PlannedEndDate.New.Value);
-
-            if (apprenticeship.EndDate.HasValue && newPlannedEndDate == CreateDateAsFirstOfMonth(apprenticeship.EndDate.Value))
-            {
-                yield return new CocUpdateResult { Field = CocChangeField.PlannedEndDate, Status = CocApprovalItemStatus.Reversal };
-            }
-            else if (newPlannedEndDate < Constants.DasStartDate)
-            {
-                yield return new CocUpdateResult { Field = CocChangeField.PlannedEndDate, Status = CocApprovalItemStatus.AutoRejected, Reason = "The end date must not be earlier than May 2017" };
-            }
-            else if (newPlannedEndDate < apprenticeship.StartDate)
-            {
-                yield return new CocUpdateResult { Field = CocChangeField.PlannedEndDate, Status = CocApprovalItemStatus.AutoRejected, Reason = "The end date must not be before the start date" };
-            }
-            else if (apprenticeship.FlexibleEmployment != null && newPlannedEndDate < apprenticeship.FlexibleEmployment.EmploymentEndDate)
-            {
-                yield return new CocUpdateResult { Field = CocChangeField.PlannedEndDate, Status = CocApprovalItemStatus.AutoRejected, Reason = "The end date must not be earlier than FlexibleEmployment.EmploymentEndDate" };
-            }
-            else if (await CheckForUlnOverlaps(newPlannedEndDate, apprenticeship))
-            {
-                yield return new CocUpdateResult { Field = CocChangeField.PlannedEndDate, Status = CocApprovalItemStatus.AutoRejected, Reason = "Apprentices overlapping dates and therefore cant start" };
-            }
-            else
-            {
-                yield return new CocUpdateResult { Field = CocChangeField.PlannedEndDate, Status = CocApprovalItemStatus.AutoApproved };
-            }
-        }
-    }
-
-    private DateTime CreateDateAsFirstOfMonth(DateTime value)
-    {
-        return new DateTime(value.Year, value.Month, 1);
-    }
-
-    private async Task<bool> CheckForUlnOverlaps(DateTime newPlannedEndDate, Apprenticeship apprenticeship)
-    {
-        var courseDateRange = new Domain.Entities.CourseDateRange(apprenticeship.StartDate.Value, newPlannedEndDate);
-        var overlap = await overlapCheckService.CheckForOverlaps(apprenticeship.Uln, courseDateRange, apprenticeship.Id, default);
-        return overlap.HasOverlaps;
-    }
-
     private CocUpdateResult DetermineApprovalStatusesForFirstnameField(CocUpdates updates, Apprenticeship apprenticeship)
     {
         if (updates.Firstname.Old != apprenticeship.FirstName)
@@ -125,10 +78,16 @@ public class CocApprovalStatusService(
 
     private async Task<CocUpdateResult> DetermineApprovalStatusesForCocApprovalStartDateField(CocUpdates updates, Apprenticeship apprenticeship, Course course)
     {
+        var actualStartDateNew = updates.StartDate.New;
+        if (SubmittedStartDateMatchesCurrentApprenticeshipStart(actualStartDateNew, apprenticeship))
+        {
+            return new CocUpdateResult { Field = CocChangeField.StartDate, Status = CocApprovalItemStatus.AutoApproved };
+        }
+
         // Validation is on StartDate (or StartDate), which is the 1st of the month (01-MM-YYYY) derived from the ActualStartDate coming from ILR.
         // The only exception is when we are comparing for the Course - LARS EffectiveFrom and EffectiveTo dates, which are based on the ActualStartDate (DD-MM-YYYY) coming from ILR. 
-        var startDateNew = updates.StartDate.New.HasValue ? new DateTime(updates.StartDate.New.Value.Year, updates.StartDate.New.Value.Month, 1) : DateTime.MinValue;
-        var actualStartDateNew = updates.StartDate.New ?? DateTime.MinValue;
+        var startDateNew = actualStartDateNew.HasValue ? new DateTime(actualStartDateNew.Value.Year, actualStartDateNew.Value.Month, 1) : DateTime.MinValue;
+        var actualStartDate = actualStartDateNew ?? DateTime.MinValue;
         var ageLimits = GetAgeLimits(course);
         var reservationValidationResult = await cocApprovalStartDateValidationRules.IsStartDateValidForReservationAsync(startDateNew, apprenticeship);
 
@@ -144,12 +103,12 @@ public class CocApprovalStatusService(
         {
             return new CocUpdateResult { Field = CocChangeField.StartDate, Status = CocApprovalItemStatus.AutoRejected, Reason = $"The earliest start date you can use is {academicYearDateProvider.CurrentAcademicYearStartDate.ToGdsFormatShortMonthWithoutDay()}" };
         }
-        else if (cocApprovalStartDateValidationRules.IsActualStartDateBeforeLarsEffectiveFrom(actualStartDateNew, course))
+        else if (cocApprovalStartDateValidationRules.IsActualStartDateBeforeLarsEffectiveFrom(actualStartDate, course))
         {
             var previousMonth = course?.EffectiveFrom?.AddMonths(-1);
             return new CocUpdateResult { Field = CocChangeField.StartDate, Status = CocApprovalItemStatus.AutoRejected, Reason = $"This training course is only available to learners with a start date after {previousMonth?.ToGdsFormatShortMonthWithoutDay()}" };
         }
-        else if (cocApprovalStartDateValidationRules.IsActualStartDateAfterLarsEffectiveTo(actualStartDateNew, course))
+        else if (cocApprovalStartDateValidationRules.IsActualStartDateAfterLarsEffectiveTo(actualStartDate, course))
         {
             var nextMonth = course?.EffectiveTo?.AddMonths(1);
             return new CocUpdateResult { Field = CocChangeField.StartDate, Status = CocApprovalItemStatus.AutoRejected, Reason = $"This training course is only available to learners with a start date before {nextMonth?.ToGdsFormatShortMonthWithoutDay()}" };
@@ -178,7 +137,7 @@ public class CocApprovalStatusService(
         {
             return new CocUpdateResult { Field = CocChangeField.StartDate, Status = CocApprovalItemStatus.AutoRejected, Reason = $"The learner must be younger than {Constants.MaximumAgeAtApprenticeshipStartForLevel7} years old at the start of their training" };
         }
-        else if (cocApprovalStartDateValidationRules.IsActualStartDateAfterStopOrCompletionDate(actualStartDateNew, apprenticeship))
+        else if (cocApprovalStartDateValidationRules.IsActualStartDateAfterStopOrCompletionDate(actualStartDate, apprenticeship))
         {
             var reason = apprenticeship.PaymentStatus == PaymentStatus.Withdrawn
                 ? "The start date must not be after the stop date"
@@ -191,6 +150,14 @@ public class CocApprovalStatusService(
         }
 
         return new CocUpdateResult { Field = CocChangeField.StartDate, Status = CocApprovalItemStatus.Pending };
+    }
+
+    private static bool SubmittedStartDateMatchesCurrentApprenticeshipStart(DateTime? submittedStartDate, Apprenticeship apprenticeship)
+    {
+        var currentStartDate = apprenticeship.ActualStartDate ?? apprenticeship.StartDate;
+        return submittedStartDate.HasValue
+            && currentStartDate.HasValue
+            && submittedStartDate.Value.Date == currentStartDate.Value.Date;
     }
 
     private static (int MinimumAge, int MaximumAge) GetAgeLimits(Course course)
