@@ -75,7 +75,11 @@ public class GetApprenticeshipQueryHandler(Lazy<ProviderCommitmentsDbContext> db
                         TrainingTotalHours = apprenticeship.TrainingTotalHours,
                         EmployerHasEditedCost = apprenticeship.EmployerHasEditedCost,
                         EmployerVerificationStatus = apprenticeship.EmployerVerificationRequest == null ? null : apprenticeship.EmployerVerificationRequest.Status,
-                        EmployerVerificationNotes = apprenticeship.EmployerVerificationRequest == null ? null : apprenticeship.EmployerVerificationRequest.Notes
+                        EmployerVerificationNotes = apprenticeship.EmployerVerificationRequest == null ? null : apprenticeship.EmployerVerificationRequest.Notes,
+                        HiringPaymentStatus = db.HiringPayments
+                            .Where(hiringPayment => hiringPayment.ApprenticeshipId == apprenticeship.Id)
+                            .Select(hiringPayment => (int?)hiringPayment.Status)
+                            .FirstOrDefault()
                     },
                 cancellationToken);
 
