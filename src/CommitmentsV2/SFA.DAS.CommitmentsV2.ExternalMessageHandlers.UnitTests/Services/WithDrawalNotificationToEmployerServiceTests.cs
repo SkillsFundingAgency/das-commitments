@@ -18,13 +18,14 @@ namespace SFA.DAS.CommitmentsV2.ExternalHandlers.UnitTests.Services;
 
 public class WithDrawalNotificationToEmployerServiceTests
 {
-    [Test]
-    public async Task When_SendingNotification_ThenShouldSendEmail()
+    [TestCase(false, "LearnerWithdrawalNotificationToEmployer")]
+    [TestCase(true, "LearnerWithdrawalReversedNotificationToEmployer")]
+    public async Task When_SendingNotification_ThenShouldSendEmail(bool withdrawalReversed, string template)
     {
         var fixture = new WithDrawalNotificationToEmployerServiceTestsFixture();
-        await fixture.SendNotification();
+        await fixture.SendNotification(withdrawalReversed);
         fixture._service.Verify(x => x.Encode(It.IsAny<long>(), It.IsAny<EncodingType>()), Times.AtLeastOnce);
-        fixture.VerifyEmailSentToEmployer();
+        fixture.VerifyEmailSentToEmployer(template);
     }
 
     [Test]
@@ -101,9 +102,11 @@ public class WithDrawalNotificationToEmployerServiceTests
             _sut = new WithDrawalNotificationToEmployerService(new Lazy<ProviderCommitmentsDbContext>(() => _dbContext), _service.Object, _configuration.Object, _logger.Object);
         }
 
-        public async Task SendNotification()
+        public Task SendNotification(bool withdrawalReversed = false)
         {
-            await _sut.SendWithdrawalNotificationToEmployer(_apprenticeship.Id, _context.Object);
+            return withdrawalReversed
+                ? _sut.SendWithdrawalReversalNotificationToEmployer(_apprenticeship.Id, _context.Object)
+                : _sut.SendWithdrawalNotificationToEmployer(_apprenticeship.Id, _context.Object);
         }
 
         public WithDrawalNotificationToEmployerServiceTestsFixture WithNoMatchingApprenticeship()
@@ -112,9 +115,10 @@ public class WithDrawalNotificationToEmployerServiceTests
             return this;
         }
 
-        public void VerifyEmailSentToEmployer()
+        public void VerifyEmailSentToEmployer(string template)
         {
             _pipelineContext.Verify(x => x.Send(It.Is<SendEmailToEmployerCommand>(c =>
+                c.Template == template &&
                 c.Tokens["provider_name"] == _cohort.Provider.Name &&
                 c.Tokens["employer_name"] == _cohort.AccountLegalEntity.Name &&
                 c.Tokens["course_name"] == _apprenticeship.CourseName &&

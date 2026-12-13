@@ -61,6 +61,7 @@ public class GetApprenticeshipsResponseMapper : IMapper<GetApprenticeshipsQueryR
             EmployerVerificationStatus = (int?)source.EmployerVerificationStatus,
             EmployerVerificationNotes = source.EmployerVerificationNotes,
             PendingApprovalRequestId = source.PendingApprovalRequestId,
+            IlrWithdrawalReverted = source.IlrWithdrawalReverted,
             FreezedDate = source.FreezedDate
         };
     }

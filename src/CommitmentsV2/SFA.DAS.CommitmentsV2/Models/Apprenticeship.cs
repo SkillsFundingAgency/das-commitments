@@ -33,6 +33,7 @@ public class Apprenticeship : ApprenticeshipBase, ITrackableEntity
     public DateTime? CompletionDate { get; set; }
     public bool? MadeRedundant { get; set; }
     public int? WithdrawnReasonCode { get; set; }
+    public bool IlrWithdrawalReverted { get; private set; }
 
     [NotMapped] public bool FreezeStatus => PaymentFreezeDate.HasValue;
 
@@ -923,6 +924,7 @@ public class Apprenticeship : ApprenticeshipBase, ITrackableEntity
         PaymentStatus = PaymentStatus.Withdrawn;
         StopDate = stopDate;
         MadeRedundant = madeRedundant;
+        IlrWithdrawalReverted = false;
 
         ResolveDatalocks(stopDate);
 
@@ -1035,6 +1037,7 @@ public class Apprenticeship : ApprenticeshipBase, ITrackableEntity
         PaymentStatus = PaymentStatus.Withdrawn;
         StopDate = stoppedDate;
         WithdrawnReasonCode = withdrawnReasonCode;
+        IlrWithdrawalReverted = false;
         if (WithdrawnReasonCode == WithdrawalReasonCode_MadeRedundant)
         {
             MadeRedundant = true;
@@ -1044,6 +1047,17 @@ public class Apprenticeship : ApprenticeshipBase, ITrackableEntity
             MadeRedundant = false;
         }
         ResolveDatalocks(stoppedDate);
+    }
+
+    public void RevertIlrWithdrawal()
+    {
+        StopDate = null;
+        WithdrawnReasonCode = null;
+        MadeRedundant = null;
+        IlrWithdrawalReverted = true;
+        PaymentStatus = CompletionDate.HasValue
+            ? PaymentStatus.Completed
+            : PauseDate.HasValue ? PaymentStatus.Paused : PaymentStatus.Active;
     }
 
     private void ResolveDatalocks(DateTime stopDate)
