@@ -80,7 +80,6 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Application.Queries.GetApprenticeships
             [Frozen] Mock<IProviderCommitmentsDbContext> mockContext,
             ApprenticeshipSearchService service)
         {
-            searchParameters.EmployerAccountId = null;
             searchParameters.PageNumber = 1;
             searchParameters.PageItemCount = 10;
             searchParameters.Filters = new ApprenticeshipSearchFilters();
@@ -473,7 +472,6 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Application.Queries.GetApprenticeships
             };
 
             AssignProviderToApprenticeships(searchParameters.ProviderId ?? 0, apprenticeships);
-            apprenticeships.ForEach(apprenticeship => apprenticeship.Cohort.EmployerAccountId = searchParameters.EmployerAccountId.Value);
 
             mockContext
                 .Setup(context => context.Apprenticeships)

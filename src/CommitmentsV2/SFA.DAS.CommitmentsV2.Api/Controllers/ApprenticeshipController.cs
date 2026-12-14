@@ -19,6 +19,7 @@ using SFA.DAS.CommitmentsV2.Application.Queries.GetApprenticeships;
 using SFA.DAS.CommitmentsV2.Application.Queries.GetApprenticeshipsFilterValues;
 using SFA.DAS.CommitmentsV2.Application.Queries.GetApprenticeshipsValidate;
 using SFA.DAS.CommitmentsV2.Application.Queries.GetApprovalRequest;
+using SFA.DAS.CommitmentsV2.Application.Queries.GetFirstApprovedDate;
 using SFA.DAS.CommitmentsV2.Application.Queries.GetFundingProjectionApprenticeships;
 using SFA.DAS.CommitmentsV2.Application.Queries.GetSupportApprovedApprenticeships;
 using SFA.DAS.CommitmentsV2.Models;
@@ -147,6 +148,15 @@ public class ApprenticeshipController(
         var response = await modelMapper.Map<GetFundingProjectionApprenticeshipsResponse>(queryResult);
 
         return Ok(response);
+    }
+
+    [HttpGet]
+    [Route("first-approved-date")]
+    public async Task<IActionResult> GetFirstApprovedDate([FromQuery] long accountId, [FromQuery] long providerId)
+    {
+        var result = await mediator.Send(new GetFirstApprovedDateQuery(accountId, providerId));
+
+        return Ok(new GetFirstApprovedDateResponse { FirstApprovedOn = result.FirstApprovedOn });
     }
 
     [HttpGet]
