@@ -234,9 +234,13 @@ public static class QueryableApprenticeshipsExtensions
     {
         if (identifier.ProviderId.HasValue)
         {
-            return apprenticeships
+            apprenticeships = apprenticeships
                 .Include(app => app.ApprenticeshipConfirmationStatus)
                 .Where(app => app.Cohort.ProviderId == identifier.ProviderId);
+
+            return identifier.EmployerAccountId.HasValue
+                ? apprenticeships.Where(app => app.Cohort.EmployerAccountId == identifier.EmployerAccountId)
+                : apprenticeships;
         }
 
         return identifier.EmployerAccountId.HasValue

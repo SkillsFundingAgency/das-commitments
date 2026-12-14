@@ -8,10 +8,15 @@ public static class ApprenticeshipStatusExtensions
 {
     public static ApprenticeshipStatus MapApprenticeshipStatus(this Apprenticeship source, ICurrentDateTime currentDateTime)
     {
-        var now = new DateTime(currentDateTime.UtcNow.Year, currentDateTime.UtcNow.Month, 1);
-        var waitingToStart = source.StartDate.HasValue && source.StartDate.Value > now;
+        return MapApprenticeshipStatus(source.PaymentStatus, source.StartDate, currentDateTime);
+    }
 
-        switch (source.PaymentStatus)
+    public static ApprenticeshipStatus MapApprenticeshipStatus(PaymentStatus paymentStatus, DateTime? startDate, ICurrentDateTime currentDateTime)
+    {
+        var now = new DateTime(currentDateTime.UtcNow.Year, currentDateTime.UtcNow.Month, 1);
+        var waitingToStart = startDate.HasValue && startDate.Value > now;
+
+        switch (paymentStatus)
         {               
             case PaymentStatus.Active:
                 return waitingToStart ? ApprenticeshipStatus.WaitingToStart : ApprenticeshipStatus.Live;

@@ -517,6 +517,7 @@ public class GetApprenticeshipsFilterValuesQueryHandlerTests
         [Frozen] Mock<IProviderCommitmentsDbContext> mockContext,
         GetApprenticeshipsFilterValuesQueryHandler handler)
     {
+        query.EmployerAccountId = null;
         SetupEmptyCache(query, cacheStorageService);
         SetProviderIdOnApprenticeship(apprenticeships, query.ProviderId ?? 0);
 
@@ -553,6 +554,7 @@ public class GetApprenticeshipsFilterValuesQueryHandlerTests
         [Frozen] Mock<IProviderCommitmentsDbContext> mockContext,
         GetApprenticeshipsFilterValuesQueryHandler handler)
     {
+        query.EmployerAccountId = null;
         SetupEmptyCache(query, cacheStorageService);
         SetProviderIdOnApprenticeship(apprenticeships, query.ProviderId ?? 0);
 

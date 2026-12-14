@@ -149,6 +149,7 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Application.Queries.GetApprenticeships
             OrderedApprenticeshipSearchParameters searchParameters,
             [Frozen] Mock<IProviderCommitmentsDbContext> mockContext)
         {
+            searchParameters.EmployerAccountId = null;
             //Arrange
             searchParameters.PageNumber = 0;
             searchParameters.PageItemCount = 0;
@@ -234,6 +235,7 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Application.Queries.GetApprenticeships
             OrderedApprenticeshipSearchParameters searchParameters,
             [Frozen] Mock<IProviderCommitmentsDbContext> mockContext)
         {
+            searchParameters.EmployerAccountId = null;
             //Arrange
             searchParameters.PageNumber = 0;
             searchParameters.PageItemCount = 0;
@@ -301,6 +303,7 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Application.Queries.GetApprenticeships
             OrderedApprenticeshipSearchParameters searchParameters,
             [Frozen] Mock<IProviderCommitmentsDbContext> mockContext)
         {
+            searchParameters.EmployerAccountId = null;
             //Arrange
             searchParameters.PageNumber = 0;
             searchParameters.PageItemCount = 0;
@@ -369,6 +372,7 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Application.Queries.GetApprenticeships
             OrderedApprenticeshipSearchParameters searchParameters,
             [Frozen] Mock<IProviderCommitmentsDbContext> mockContext)
         {
+            searchParameters.EmployerAccountId = null;
             //Arrange
             searchParameters.PageNumber = 0;
             searchParameters.PageItemCount = 0;
@@ -436,6 +440,7 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Application.Queries.GetApprenticeships
             OrderedApprenticeshipSearchParameters searchParameters,
             [Frozen] Mock<IProviderCommitmentsDbContext> mockContext)
         {
+            searchParameters.EmployerAccountId = null;
             //Arrange
             searchParameters.PageNumber = 0;
             searchParameters.PageItemCount = 0;
@@ -506,6 +511,7 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Application.Queries.GetApprenticeships
             OrderedApprenticeshipSearchParameters searchParameters,
             [Frozen] Mock<IProviderCommitmentsDbContext> mockContext)
         {
+            searchParameters.EmployerAccountId = null;
             //Arrange
             searchParameters.PageNumber = 0;
             searchParameters.PageItemCount = 0;
@@ -576,6 +582,7 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Application.Queries.GetApprenticeships
             OrderedApprenticeshipSearchParameters searchParameters,
             [Frozen] Mock<IProviderCommitmentsDbContext> mockContext)
         {
+            searchParameters.EmployerAccountId = null;
             //Arrange
             searchParameters.PageNumber = 0;
             searchParameters.PageItemCount = 0;
@@ -651,6 +658,7 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Application.Queries.GetApprenticeships
             OrderedApprenticeshipSearchParameters searchParameters,
             [Frozen] Mock<IProviderCommitmentsDbContext> mockContext)
         {
+            searchParameters.EmployerAccountId = null;
             //Arrange
             searchParameters.PageNumber = 0;
             searchParameters.PageItemCount = 0;
