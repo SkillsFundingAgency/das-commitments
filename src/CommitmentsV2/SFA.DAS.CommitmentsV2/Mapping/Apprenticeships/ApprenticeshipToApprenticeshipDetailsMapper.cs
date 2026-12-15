@@ -15,7 +15,7 @@ public class ApprenticeshipToApprenticeshipDetailsMapper(ICurrentDateTime curren
         {
             throw new NullReferenceException($"There are no price history records for the apprenticeship Id: {source.Id}");
         }
-        
+
         return Task.FromResult(new GetApprenticeshipsQueryResult.ApprenticeshipDetails
         {
             Id = source.Id,
@@ -27,9 +27,10 @@ public class ApprenticeshipToApprenticeshipDetailsMapper(ICurrentDateTime curren
             EmployerName = source.Cohort.AccountLegalEntity.Name,
             ProviderName = source.Cohort.Provider.Name,
             StartDate = source.StartDate.GetValueOrDefault(),
-            EndDate = source.EndDate.GetValueOrDefault(),                
+            EndDate = source.EndDate.GetValueOrDefault(),
             PauseDate = source.PauseDate.GetValueOrDefault(),
             StopDate = source.StopDate,
+            AgreedOn = source.AgreedOn ?? source.Cohort.EmployerAndProviderApprovedOn,
             EmployerRef = source.EmployerRef,
             ProviderRef = source.ProviderRef,
             CohortReference = source.Cohort.Reference,
@@ -39,6 +40,7 @@ public class ApprenticeshipToApprenticeshipDetailsMapper(ICurrentDateTime curren
             TotalAgreedPrice = source.PriceHistory.GetPrice(currentDateTime.UtcNow),
             Uln = source.Uln,
             Alerts = source.MapAlerts(),
+            PendingApprovalRequestId = source.CocApprovalItems?.FirstOrDefault(item => item.Status == CocApprovalItemStatus.Pending)?.Id,
             AccountLegalEntityId = source.Cohort.AccountLegalEntityId,
             ProviderId = source.Cohort.ProviderId,
             ConfirmationStatus = Apprenticeship.DisplayConfirmationStatus(
@@ -54,7 +56,8 @@ public class ApprenticeshipToApprenticeshipDetailsMapper(ICurrentDateTime curren
             EmployerHasEditedCost = source.EmployerHasEditedCost,
             TrainingCourseVersion = source.TrainingCourseVersion,
             EmployerVerificationStatus = source.EmployerVerificationRequest?.Status,
-            EmployerVerificationNotes = source.EmployerVerificationRequest?.Notes
+            EmployerVerificationNotes = source.EmployerVerificationRequest?.Notes,
+            FreezedDate = source.PaymentFreezeDate
         });
     }
 }

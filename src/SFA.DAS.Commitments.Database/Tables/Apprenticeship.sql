@@ -57,6 +57,7 @@
     [HasLearnerDataChanges] BIT NOT NULL DEFAULT 0,
     [LastLearnerDataSync] DATETIME NULL,
     [WithdrawnReasonCode] INT NULL, 
+    [OnServicePayments] BIT NULL,
     CONSTRAINT [FK_Apprenticeship_Commitment] FOREIGN KEY ([CommitmentId]) REFERENCES [Commitment]([Id]),	  
     CONSTRAINT [FK_Apprenticeship_AssessmentOrganisation] FOREIGN KEY ([EPAOrgId]) REFERENCES [AssessmentOrganisation]([EPAOrgId])
 )
@@ -139,6 +140,11 @@ GO
 CREATE NONCLUSTERED INDEX [IX_Apprenticeship_Validate]
 ON [dbo].[Apprenticeship] ([FirstName],[LastName],[DateOfBirth])
 INCLUDE ([Id],[ULN],[TrainingCode],[StandardUId],[PaymentStatus],[StartDate],[EndDate],[StopDate])
+GO
+
+CREATE NONCLUSTERED INDEX [IX_Apprenticeship_CommitmentId_LastUpdated]
+ON [dbo].[Apprenticeship] ([CommitmentId], [LastUpdated])
+WITH (ONLINE = ON)
 GO
 
 CREATE NONCLUSTERED INDEX [IX_Apprenticeship_LearnerDataId] 

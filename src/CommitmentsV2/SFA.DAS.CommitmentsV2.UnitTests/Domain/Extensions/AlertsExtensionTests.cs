@@ -20,6 +20,8 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Domain.Extensions
             source.DataLockStatus = new List<DataLockStatus>();
             source.PriceHistory = new List<PriceHistory> { priceHistory };
             source.ApprenticeshipUpdate = new List<ApprenticeshipUpdate>();
+            source.ApprovalRequests = new List<ApprovalRequest>();
+            source.CocApprovalItems = new List<CocApprovalItem>();
             source.OverlappingTrainingDateRequests = null;
 
             var result = await mapper.Map(source);
@@ -39,6 +41,8 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Domain.Extensions
             source.PriceHistory = new List<PriceHistory> { priceHistory };
             source.DataLockStatus = new List<DataLockStatus> { dataLockStatus };
             source.ApprenticeshipUpdate = new List<ApprenticeshipUpdate>();
+            source.ApprovalRequests = new List<ApprovalRequest>();
+            source.CocApprovalItems = new List<CocApprovalItem>();
             source.OverlappingTrainingDateRequests = null;
 
             var result = await mapper.Map(source);
@@ -60,6 +64,8 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Domain.Extensions
             source.PriceHistory = new List<PriceHistory> { priceHistory };
             source.DataLockStatus = new List<DataLockStatus> { dataLockStatus };
             source.ApprenticeshipUpdate = new List<ApprenticeshipUpdate>();
+            source.ApprovalRequests = new List<ApprovalRequest>();
+            source.CocApprovalItems = new List<CocApprovalItem>();
             source.OverlappingTrainingDateRequests = null;
 
             var result = await mapper.Map(source);
@@ -83,6 +89,8 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Domain.Extensions
             source.PriceHistory = new List<PriceHistory> { priceHistory };
             source.DataLockStatus = new List<DataLockStatus> { dataLockStatus };
             source.ApprenticeshipUpdate = new List<ApprenticeshipUpdate>();
+            source.ApprovalRequests = new List<ApprovalRequest>();
+            source.CocApprovalItems = new List<CocApprovalItem>();
             source.OverlappingTrainingDateRequests = null;
 
             var result = await mapper.Map(source);
@@ -104,6 +112,8 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Domain.Extensions
             source.PriceHistory = new List<PriceHistory> { priceHistory };
             source.DataLockStatus = new List<DataLockStatus> { dataLockStatus };
             source.ApprenticeshipUpdate = new List<ApprenticeshipUpdate>();
+            source.ApprovalRequests = new List<ApprovalRequest>();
+            source.CocApprovalItems = new List<CocApprovalItem>();
             source.OverlappingTrainingDateRequests = null;
 
             var result = await mapper.Map(source);
@@ -126,6 +136,8 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Domain.Extensions
             source.PriceHistory = new List<PriceHistory> { priceHistory };
             source.DataLockStatus = new List<DataLockStatus> { dataLockStatus };
             source.ApprenticeshipUpdate = new List<ApprenticeshipUpdate>();
+            source.ApprovalRequests = new List<ApprovalRequest>();
+            source.CocApprovalItems = new List<CocApprovalItem>();
             source.OverlappingTrainingDateRequests = null;
 
             var result = await mapper.Map(source);
@@ -147,6 +159,8 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Domain.Extensions
             source.PriceHistory = new List<PriceHistory> { priceHistory };
             source.DataLockStatus = new List<DataLockStatus> { dataLockStatus };
             source.ApprenticeshipUpdate = new List<ApprenticeshipUpdate>();
+            source.ApprovalRequests = new List<ApprovalRequest>();
+            source.CocApprovalItems = new List<CocApprovalItem>();
             source.OverlappingTrainingDateRequests = null;
 
             var result = await mapper.Map(source);
@@ -167,6 +181,8 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Domain.Extensions
             source.ApprenticeshipUpdate.Add(apprenticeshipUpdate);
             source.DataLockStatus = new List<DataLockStatus>();
             source.PriceHistory = new List<PriceHistory> { priceHistory };
+            source.ApprovalRequests = new List<ApprovalRequest>();
+            source.CocApprovalItems = new List<CocApprovalItem>();
             source.IsProviderSearch = true;
             source.OverlappingTrainingDateRequests = null;
 
@@ -190,6 +206,8 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Domain.Extensions
                 Originator = (byte)Originator.Employer
             });
             source.DataLockStatus = new List<DataLockStatus>();
+            source.ApprovalRequests = new List<ApprovalRequest>();
+            source.CocApprovalItems = new List<CocApprovalItem>();
             source.IsProviderSearch = true;
             source.OverlappingTrainingDateRequests = null;
 
@@ -211,6 +229,8 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Domain.Extensions
             source.ApprenticeshipUpdate.Add(apprenticeshipUpdate);
             source.DataLockStatus = new List<DataLockStatus>();
             source.PriceHistory = new List<PriceHistory> { priceHistory };
+            source.ApprovalRequests = new List<ApprovalRequest>();
+            source.CocApprovalItems = new List<CocApprovalItem>();
             source.IsProviderSearch = false;
             source.OverlappingTrainingDateRequests = null;
 
@@ -234,6 +254,8 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Domain.Extensions
                 Originator = (byte)Originator.Employer
             });
             source.DataLockStatus = new List<DataLockStatus>();
+            source.ApprovalRequests = new List<ApprovalRequest>();
+            source.CocApprovalItems = new List<CocApprovalItem>();
             source.IsProviderSearch = false;
             source.OverlappingTrainingDateRequests = null;
 
@@ -253,6 +275,8 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Domain.Extensions
             source.ApprenticeshipUpdate = null;
             source.DataLockStatus = new List<DataLockStatus> { dataLockStatus };
             source.PriceHistory = new List<PriceHistory> { priceHistory };
+            source.ApprovalRequests = new List<ApprovalRequest>();
+            source.CocApprovalItems = new List<CocApprovalItem>();
             source.OverlappingTrainingDateRequests = null;
 
             var result = await mapper.Map(source);
@@ -273,6 +297,8 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Domain.Extensions
             source.DataLockStatus = new List<DataLockStatus> { dataLockStatus };
             source.PriceHistory = new List<PriceHistory> { priceHistory };
             source.ApprenticeshipUpdate = new List<ApprenticeshipUpdate>();
+            source.ApprovalRequests = new List<ApprovalRequest>();
+            source.CocApprovalItems = new List<CocApprovalItem>();
             source.OverlappingTrainingDateRequests = null;
 
             var result = await mapper.Map(source);
@@ -296,6 +322,8 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Domain.Extensions
             source.PriceHistory = new List<PriceHistory> { priceHistory };
             source.DataLockStatus = new List<DataLockStatus> { dataLockStatus };
             source.ApprenticeshipUpdate = new List<ApprenticeshipUpdate>();
+            source.ApprovalRequests = new List<ApprovalRequest>();
+            source.CocApprovalItems = new List<CocApprovalItem>();
             source.OverlappingTrainingDateRequests = null;
 
             //Act
@@ -327,6 +355,8 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Domain.Extensions
             source.DataLockStatus = new List<DataLockStatus> { dataLockStatus, dataLockStatus2 };
             source.PriceHistory = new List<PriceHistory> { priceHistory };
             source.ApprenticeshipUpdate = new List<ApprenticeshipUpdate>();
+            source.ApprovalRequests = new List<ApprovalRequest>();
+            source.CocApprovalItems = new List<CocApprovalItem>();
             source.OverlappingTrainingDateRequests = null;
 
             //Act
@@ -353,6 +383,8 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Domain.Extensions
             source.PriceHistory = new List<PriceHistory> { priceHistory };
             source.DataLockStatus = new List<DataLockStatus> { dataLockStatus };
             source.ApprenticeshipUpdate = new List<ApprenticeshipUpdate>();
+            source.ApprovalRequests = new List<ApprovalRequest>();
+            source.CocApprovalItems = new List<CocApprovalItem>();
             source.OverlappingTrainingDateRequests = null;
 
             //Act
@@ -379,6 +411,8 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Domain.Extensions
             source.PriceHistory = new List<PriceHistory> { priceHistory };
             source.DataLockStatus = new List<DataLockStatus> { dataLockStatus };
             source.ApprenticeshipUpdate = new List<ApprenticeshipUpdate>();
+            source.ApprovalRequests = new List<ApprovalRequest>();
+            source.CocApprovalItems = new List<CocApprovalItem>();
             source.OverlappingTrainingDateRequests = null;
 
             var result = await mapper.Map(source);
@@ -402,6 +436,8 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Domain.Extensions
             source.DataLockStatus = new List<DataLockStatus> { dataLockStatus };
             source.ApprenticeshipUpdate = new List<ApprenticeshipUpdate>();
             source.OverlappingTrainingDateRequests = null;
+            source.ApprovalRequests = new List<ApprovalRequest>();
+            source.CocApprovalItems = new List<CocApprovalItem>();
 
             var result = await mapper.Map(source);
 
@@ -417,6 +453,8 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Domain.Extensions
         {
             source.ApprenticeshipUpdate = new List<ApprenticeshipUpdate>();
             source.DataLockStatus = new List<DataLockStatus>();
+            source.ApprovalRequests = new List<ApprovalRequest>();
+            source.CocApprovalItems = new List<CocApprovalItem>();
             source.IsProviderSearch = false;
 
             overlappingTrainingDateRequest.Status = OverlappingTrainingDateRequestStatus.Pending;
@@ -440,6 +478,8 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Domain.Extensions
         {
             source.ApprenticeshipUpdate = new List<ApprenticeshipUpdate>();
             source.DataLockStatus = new List<DataLockStatus>();
+            source.ApprovalRequests = new List<ApprovalRequest>();
+            source.CocApprovalItems = new List<CocApprovalItem>();
             source.IsProviderSearch = false;
 
             overlappingTrainingDateRequest.Status = OverlappingTrainingDateRequestStatus.Resolved;
@@ -463,6 +503,8 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Domain.Extensions
         {
             source.ApprenticeshipUpdate = new List<ApprenticeshipUpdate>();
             source.DataLockStatus = new List<DataLockStatus>();
+            source.ApprovalRequests = new List<ApprovalRequest>();
+            source.CocApprovalItems = new List<CocApprovalItem>();
 
             overlappingTrainingDateRequest.Status = OverlappingTrainingDateRequestStatus.Pending;
             source.OverlappingTrainingDateRequests = new List<OverlappingTrainingDateRequest>
@@ -475,6 +517,243 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Domain.Extensions
             var result = await mapper.Map(source);
 
             result.Alerts.Should().BeEmpty();
+        }
+
+        [Test, RecursiveMoqAutoData]
+        public async Task And_Has_Unacknowledged_AutoRejected_Request_And_IsProviderSearch_Then_IlrChangeInvalid_Alert(
+            Apprenticeship source,
+            PriceHistory priceHistory,
+            ApprenticeshipToApprenticeshipDetailsMapper mapper)
+        {
+            source.PriceHistory = new List<PriceHistory> { priceHistory };
+            source.DataLockStatus = new List<DataLockStatus>();
+            source.ApprenticeshipUpdate = new List<ApprenticeshipUpdate>();
+            source.OverlappingTrainingDateRequests = null;
+            source.IsProviderSearch = true;
+            source.CocApprovalItems = new List<CocApprovalItem>
+            {
+                CreateFieldRow(CocApprovalItemStatus.AutoRejected)
+            };
+
+            var result = await mapper.Map(source);
+
+            result.Alerts.Should().BeEquivalentTo(new List<Alerts> { Alerts.IlrChangeInvalid });
+        }
+
+        [Test, RecursiveMoqAutoData]
+        public async Task And_Has_Unacknowledged_AutoRejected_Request_And_IsNotProviderSearch_Then_No_IlrChangeInvalid_Alert(
+            Apprenticeship source,
+            PriceHistory priceHistory,
+            ApprenticeshipToApprenticeshipDetailsMapper mapper)
+        {
+            source.PriceHistory = new List<PriceHistory> { priceHistory };
+            source.DataLockStatus = new List<DataLockStatus>();
+            source.ApprenticeshipUpdate = new List<ApprenticeshipUpdate>();
+            source.OverlappingTrainingDateRequests = null;
+            source.IsProviderSearch = false;
+            source.CocApprovalItems = new List<CocApprovalItem>
+            {
+                CreateFieldRow(CocApprovalItemStatus.AutoRejected)
+            };
+
+            var result = await mapper.Map(source);
+
+            result.Alerts.Should().BeEmpty();
+        }
+
+        [Test, RecursiveMoqAutoData]
+        public async Task And_Has_Acknowledged_AutoRejected_Request_Then_No_IlrChangeInvalid_Alert(
+            Apprenticeship source,
+            PriceHistory priceHistory,
+            ApprenticeshipToApprenticeshipDetailsMapper mapper)
+        {
+            source.PriceHistory = new List<PriceHistory> { priceHistory };
+            source.DataLockStatus = new List<DataLockStatus>();
+            source.ApprenticeshipUpdate = new List<ApprenticeshipUpdate>();
+            source.OverlappingTrainingDateRequests = null;
+            source.IsProviderSearch = true;
+            var fieldRow = CreateFieldRow(CocApprovalItemStatus.AutoRejected);
+            fieldRow.ProviderAcknowledgedAt = DateTime.UtcNow;
+            source.CocApprovalItems = new List<CocApprovalItem> { fieldRow };
+
+            var result = await mapper.Map(source);
+
+            result.Alerts.Should().BeEmpty();
+        }
+
+        [Test, RecursiveMoqAutoData]
+        public async Task And_Has_Unacknowledged_EmployerRejected_Request_And_IsProviderSearch_Then_ChangesDeclined_Alert(
+            Apprenticeship source,
+            PriceHistory priceHistory,
+            ApprenticeshipToApprenticeshipDetailsMapper mapper)
+        {
+            source.PriceHistory = new List<PriceHistory> { priceHistory };
+            source.DataLockStatus = new List<DataLockStatus>();
+            source.ApprenticeshipUpdate = new List<ApprenticeshipUpdate>();
+            source.OverlappingTrainingDateRequests = null;
+            source.IsProviderSearch = true;
+            source.CocApprovalItems = new List<CocApprovalItem>
+            {
+                CreateFieldRow(CocApprovalItemStatus.EmployerRejected)
+            };
+
+            var result = await mapper.Map(source);
+
+            result.Alerts.Should().BeEquivalentTo(new List<Alerts> { Alerts.ChangesDeclined });
+        }
+
+        [Test, RecursiveMoqAutoData]
+        public async Task And_Has_Unacknowledged_EmployerRejected_Request_And_IsNotProviderSearch_Then_No_ChangesDeclined_Alert(
+            Apprenticeship source,
+            PriceHistory priceHistory,
+            ApprenticeshipToApprenticeshipDetailsMapper mapper)
+        {
+            source.PriceHistory = new List<PriceHistory> { priceHistory };
+            source.DataLockStatus = new List<DataLockStatus>();
+            source.ApprenticeshipUpdate = new List<ApprenticeshipUpdate>();
+            source.OverlappingTrainingDateRequests = null;
+            source.IsProviderSearch = false;
+            source.CocApprovalItems = new List<CocApprovalItem>
+            {
+                CreateFieldRow(CocApprovalItemStatus.EmployerRejected)
+            };
+
+            var result = await mapper.Map(source);
+
+            result.Alerts.Should().BeEmpty();
+        }
+
+        [Test, RecursiveMoqAutoData]
+        public async Task And_Has_Acknowledged_EmployerRejected_Request_Then_No_ChangesDeclined_Alert(
+            Apprenticeship source,
+            PriceHistory priceHistory,
+            ApprenticeshipToApprenticeshipDetailsMapper mapper)
+        {
+            source.PriceHistory = new List<PriceHistory> { priceHistory };
+            source.DataLockStatus = new List<DataLockStatus>();
+            source.ApprenticeshipUpdate = new List<ApprenticeshipUpdate>();
+            source.OverlappingTrainingDateRequests = null;
+            source.IsProviderSearch = true;
+            var fieldRow = CreateFieldRow(CocApprovalItemStatus.EmployerRejected);
+            fieldRow.ProviderAcknowledgedAt = DateTime.UtcNow;
+            source.CocApprovalItems = new List<CocApprovalItem> { fieldRow };
+
+            var result = await mapper.Map(source);
+
+            result.Alerts.Should().BeEmpty();
+        }
+
+        [Test, RecursiveMoqAutoData]
+        public async Task And_Has_Both_Unacknowledged_AutoRejected_And_EmployerRejected_Then_Both_Alerts(
+            Apprenticeship source,
+            PriceHistory priceHistory,
+            ApprenticeshipToApprenticeshipDetailsMapper mapper)
+        {
+            source.PriceHistory = new List<PriceHistory> { priceHistory };
+            source.DataLockStatus = new List<DataLockStatus>();
+            source.ApprenticeshipUpdate = new List<ApprenticeshipUpdate>();
+            source.OverlappingTrainingDateRequests = null;
+            source.IsProviderSearch = true;
+            source.CocApprovalItems = new List<CocApprovalItem>
+            {
+                CreateFieldRow(CocApprovalItemStatus.AutoRejected),
+                CreateFieldRow(CocApprovalItemStatus.EmployerRejected)
+            };
+
+            var result = await mapper.Map(source);
+
+            result.Alerts.Should().BeEquivalentTo(new List<Alerts> { Alerts.IlrChangeInvalid, Alerts.ChangesDeclined });
+        }
+
+        [Test, RecursiveMoqAutoData]
+        public async Task And_Has_Pending_ApprovalRequest_EmployerSearch_Then_IlrPendingChange_Alert(
+            Apprenticeship source,
+            PriceHistory priceHistory,
+            ApprenticeshipToApprenticeshipDetailsMapper mapper)
+        {
+            source.PriceHistory = new List<PriceHistory> { priceHistory };
+            source.DataLockStatus = new List<DataLockStatus>();
+            source.ApprenticeshipUpdate = new List<ApprenticeshipUpdate>();
+            source.OverlappingTrainingDateRequests = null;
+            source.IsProviderSearch = false;
+            source.CocApprovalItems = new List<CocApprovalItem>
+            {
+                CreateFieldRow(CocApprovalItemStatus.Pending)
+            };
+
+            var result = await mapper.Map(source);
+
+            result.Alerts.Should().BeEquivalentTo(new List<Alerts> { Alerts.IlrChangesPending });
+        }
+
+        [Test, RecursiveMoqAutoData]
+        public async Task And_Has_No_Pending_ApprovalRequest_EmployerSearch_Then_No_Alerts(
+            Apprenticeship source,
+            PriceHistory priceHistory,
+            ApprenticeshipToApprenticeshipDetailsMapper mapper)
+        {
+            source.PriceHistory = new List<PriceHistory> { priceHistory };
+            source.DataLockStatus = new List<DataLockStatus>();
+            source.ApprenticeshipUpdate = new List<ApprenticeshipUpdate>();
+            source.OverlappingTrainingDateRequests = null;
+            source.IsProviderSearch = false;
+            source.ApprovalRequests = new List<ApprovalRequest>();
+            source.CocApprovalItems = new List<CocApprovalItem>();
+
+            var result = await mapper.Map(source);
+
+            result.Alerts.Should().BeEmpty();
+        }
+
+        [Test, RecursiveMoqAutoData]
+        public async Task And_Has_AutoApprovedChanges_Employer_And_IsNotProviderSearch_Then_View_Changes_Alert(
+           Apprenticeship source,
+           ApprenticeshipUpdate apprenticeshipUpdate,
+           PriceHistory priceHistory,
+           ApprenticeshipToApprenticeshipDetailsMapper mapper)
+        {
+            source.ApprenticeshipUpdate = null;
+            source.IsProviderSearch = false;
+            source.OverlappingTrainingDateRequests = null;
+            source.CocApprovalItems = new List<CocApprovalItem>
+            {
+                CreateFieldRow(CocApprovalItemStatus.AutoApproved)
+            };
+
+            var result = await mapper.Map(source);
+
+            result.Alerts.Should().BeEquivalentTo(new List<Alerts> { Alerts.ViewChanges });
+        }
+
+        [Test, RecursiveMoqAutoData]
+        public async Task And_Has_AutoApproved_And_Pending_Fields_Then_Both_Alerts(
+           Apprenticeship source,
+           PriceHistory priceHistory,
+           ApprenticeshipToApprenticeshipDetailsMapper mapper)
+        {
+            source.PriceHistory = new List<PriceHistory> { priceHistory };
+            source.DataLockStatus = new List<DataLockStatus>();
+            source.ApprenticeshipUpdate = new List<ApprenticeshipUpdate>();
+            source.OverlappingTrainingDateRequests = null;
+            source.IsProviderSearch = false;
+            source.CocApprovalItems = new List<CocApprovalItem>
+            {
+                CreateFieldRow(CocApprovalItemStatus.AutoApproved),
+                CreateFieldRow(CocApprovalItemStatus.Pending)
+            };
+
+            var result = await mapper.Map(source);
+
+            result.Alerts.Should().BeEquivalentTo(new List<Alerts> { Alerts.IlrChangesPending, Alerts.ViewChanges });
+        }
+
+        private static CocApprovalItem CreateFieldRow(CocApprovalItemStatus status)
+        {
+            return new CocApprovalItem
+            {
+                Field = "Firstname",
+                Status = status
+            };
         }
     }
 }

@@ -23,11 +23,12 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Extensions.QueryableApprenticeshipsExt
             var result = _apprenticeships.WithAlerts(true, _parameters).ToList();
 
             //Assert
-            Assert.That(result, Has.Count.EqualTo(2));
+            Assert.That(result, Has.Count.EqualTo(3));
             Assert.Multiple(() =>
             {
                 Assert.That(result[0].Id, Is.EqualTo(1));
                 Assert.That(result[1].Id, Is.EqualTo(3));
+                Assert.That(result[2].Id, Is.EqualTo(9));
             });
         }
         
@@ -140,6 +141,18 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Extensions.QueryableApprenticeshipsExt
                         {
                             Status = ApprenticeshipUpdateStatus.Pending,
                             Originator = Originator.Unknown
+                        }
+                    }
+                },
+                new Apprenticeship
+                {
+                    Id = 9,
+                    CocApprovalItems = new List<CocApprovalItem>
+                    {
+                        new CocApprovalItem
+                        {
+                            Field = nameof(CocChangeField.Prices),
+                            Status = CocApprovalItemStatus.AutoRejected
                         }
                     }
                 },

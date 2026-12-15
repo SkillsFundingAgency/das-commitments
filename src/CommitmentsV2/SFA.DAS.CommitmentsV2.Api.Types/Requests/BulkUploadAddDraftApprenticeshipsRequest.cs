@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
+using SFA.DAS.CommitmentsV2.Types;
 
 namespace SFA.DAS.CommitmentsV2.Api.Types.Requests;
 
@@ -20,6 +21,9 @@ public class BulkUploadAddDraftApprenticeshipRequest
     public string UserId { get; set; }
     public long ProviderId { get; set; }
     public string CourseCode { get; set; }
+    public string TrainingCourseVersion { get; set; }
+    public string StandardUId { get; set; }
+    public DeliveryModel? DeliveryModel { get; set; }
     public DateTime? StartDate => GetDate(StartDateAsString, "yyyy-MM-dd", true);
     public string StartDateAsString { get; set; }
     public DateTime? EndDate => GetDate(EndDateAsString, "yyyy-MM");
@@ -148,4 +152,9 @@ public class BulkUploadAddDraftApprenticeshipRequest
     }
     public int? MinimumAgeAtApprenticeshipStart { get; set; }
     public int? MaximumAgeAtApprenticeshipStart { get; set; }
+    public int? TrainingPrice { get; set; }
+    public int? EndPointAssessmentPrice { get; set; }
+    public DateTime? ActualStartDate { get; set; }
+    public long? LearnerDataId { get; set; }
+    public bool? OnServicePayments { get; set; }
 }

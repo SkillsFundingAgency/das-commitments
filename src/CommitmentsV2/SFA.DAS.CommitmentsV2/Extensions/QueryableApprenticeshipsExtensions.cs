@@ -1,4 +1,6 @@
-﻿using SFA.DAS.CommitmentsV2.Domain.Interfaces;
+using SFA.DAS.CommitmentsV2.Data;
+using System.Linq.Expressions;
+using SFA.DAS.CommitmentsV2.Domain.Interfaces;
 using SFA.DAS.CommitmentsV2.Models;
 using SFA.DAS.CommitmentsV2.Types;
 
@@ -65,21 +67,22 @@ public static class QueryableApprenticeshipsExtensions
             apprenticeships = apprenticeships.Where(app => filters.CourseName.Equals(app.CourseName));
         }
 
-        if (filters.Status.HasValue)
+        if (filters.Status.HasValue || filters.Statuses is { Count: > 0 })
         {
-            var paymentStatuses = filters.Status.Value.MapToPaymentStatus();
-
-            apprenticeships = apprenticeships.Where(app => paymentStatuses == app.PaymentStatus);
-            switch (filters.Status)
+            List<ApprenticeshipStatus> statuses = filters.Statuses is { Count: > 0 } ? [.. filters.Statuses] : [];
+            if (filters.Status.HasValue && !statuses.Contains(filters.Status.Value))
             {
-                case ApprenticeshipStatus.WaitingToStart:
-                    apprenticeships = apprenticeships.Where(c => c.StartDate.HasValue && c.StartDate >= DateTime.UtcNow);
-                    break;
-
-                case ApprenticeshipStatus.Live:
-                    apprenticeships = apprenticeships.Where(c => c.StartDate.HasValue && c.StartDate <= DateTime.UtcNow);
-                    break;
+                statuses.Add(filters.Status.Value);
             }
+
+            var statusFilter = statuses.Aggregate(PredicateBuilder.False<Apprenticeship>(), (current, status) => status switch
+            {
+                ApprenticeshipStatus.WaitingToStart => current.Or(app => app.PaymentStatus == status.MapToPaymentStatus() && app.StartDate.HasValue && app.StartDate >= DateTime.UtcNow),
+                ApprenticeshipStatus.Live => current.Or(app => app.PaymentStatus == status.MapToPaymentStatus() && app.StartDate.HasValue && app.StartDate <= DateTime.UtcNow),
+                _ => current.Or(app => app.PaymentStatus == status.MapToPaymentStatus())
+            });
+            
+            apprenticeships = apprenticeships.Where(statusFilter);
         }
 
         if (filters.StartDate.HasValue)
@@ -153,6 +156,16 @@ public static class QueryableApprenticeshipsExtensions
             apprenticeships = apprenticeships.Where(x => x.DeliveryModel != null && x.DeliveryModel == filters.DeliveryModel.Value);
         }
 
+        if (filters.TransferSenderId.HasValue)
+        {
+            apprenticeships = apprenticeships.Where(x => x.Cohort != null && x.Cohort.TransferSenderId == filters.TransferSenderId);
+        }
+
+        if (filters.LastUpdated.HasValue)
+        {
+            apprenticeships = apprenticeships.Where(x => x.LastUpdated >= filters.LastUpdated);
+        }
+
         return apprenticeships;
     }
 
@@ -160,53 +173,62 @@ public static class QueryableApprenticeshipsExtensions
         this IQueryable<Apprenticeship> apprenticeships, bool hasAlerts,
         IEmployerProviderIdentifier identifier)
     {
-        return identifier.ProviderId.HasValue ? WithAlertsProvider(apprenticeships, hasAlerts) : WithAlertsEmployer(apprenticeships, hasAlerts);
+        var hasAlert = identifier.ProviderId.HasValue ? ProviderHasAlert : EmployerHasAlert;
+        var hasNoAlert = identifier.ProviderId.HasValue ? ProviderHasNoAlert : EmployerHasNoAlert;
+        return apprenticeships.Where(hasAlerts ? hasAlert : hasNoAlert);
     }
 
-    private static IQueryable<Apprenticeship> WithAlertsProvider(this IQueryable<Apprenticeship> apprenticeships, bool hasAlerts)
-    {
-        if (hasAlerts)
-        {
-            return apprenticeships.Where(apprenticeship => apprenticeship.DataLockStatus.Any(c => !c.IsResolved && c.Status == Status.Fail && c.EventStatus != EventStatus.Removed && !c.IsExpired) ||
-                                                           apprenticeship.ApprenticeshipUpdate.Any(
-                                                               c => c.Status == ApprenticeshipUpdateStatus.Pending
-                                                                    && (c.Originator == Originator.Employer
-                                                                        || c.Originator == Originator.Provider)));
-        }
+    private static readonly Expression<Func<Apprenticeship, bool>> ProviderHasAlert = apprenticeship =>
+        apprenticeship.DataLockStatus.Any(c => !c.IsResolved && c.Status == Status.Fail && c.EventStatus != EventStatus.Removed && !c.IsExpired) ||
+        apprenticeship.ApprenticeshipUpdate.Any(
+            c => c.Status == ApprenticeshipUpdateStatus.Pending
+                 && (c.Originator == Originator.Employer
+                     || c.Originator == Originator.Provider)) ||
+        (apprenticeship.CocApprovalItems != null && apprenticeship.CocApprovalItems.Any(item =>
+            item.ProviderAcknowledgedAt == null
+            && (item.Status == CocApprovalItemStatus.AutoRejected
+                || item.Status == CocApprovalItemStatus.EmployerRejected)));
 
-        return apprenticeships.Where(apprenticeship =>
-            !apprenticeship.DataLockStatus.Any(c => !c.IsResolved && c.Status == Status.Fail && c.EventStatus != EventStatus.Removed && !c.IsExpired) &&
-            (!apprenticeship.ApprenticeshipUpdate.Any() || apprenticeship.ApprenticeshipUpdate.All(c => c.Status != ApprenticeshipUpdateStatus.Pending)));
-    }
+    private static readonly Expression<Func<Apprenticeship, bool>> ProviderHasNoAlert = apprenticeship =>
+        !apprenticeship.DataLockStatus.Any(c => !c.IsResolved && c.Status == Status.Fail && c.EventStatus != EventStatus.Removed && !c.IsExpired) &&
+        !apprenticeship.ApprenticeshipUpdate.Any(c => c.Status == ApprenticeshipUpdateStatus.Pending) &&
+        (apprenticeship.CocApprovalItems == null || !apprenticeship.CocApprovalItems.Any(item =>
+            item.ProviderAcknowledgedAt == null
+            && (item.Status == CocApprovalItemStatus.AutoRejected
+                || item.Status == CocApprovalItemStatus.EmployerRejected)));
 
-    private static IQueryable<Apprenticeship> WithAlertsEmployer(this IQueryable<Apprenticeship> apprenticeships, bool hasAlerts)
-    {
-        if (hasAlerts)
-        {
-            return apprenticeships.Where(apprenticeship => apprenticeship.DataLockStatus.Any(c => !c.IsResolved
-                                                                                                  && c.Status == Status.Fail
-                                                                                                  && c.EventStatus != EventStatus.Removed
-                                                                                                  && c.TriageStatus != TriageStatus.Unknown
-                                                                                                  && !c.IsExpired)
-                                                           ||
-                                                           apprenticeship.ApprenticeshipUpdate.Any(c => c.Status == ApprenticeshipUpdateStatus.Pending
-                                                                                                        && (c.Originator == Originator.Employer || c.Originator == Originator.Provider))
-                                                           ||
-                                                           apprenticeship.OverlappingTrainingDateRequests.Any(c => c.Status == OverlappingTrainingDateRequestStatus.Pending)
-            );
-        }
+    private static readonly Expression<Func<Apprenticeship, bool>> EmployerHasAlert = apprenticeship =>
+        apprenticeship.DataLockStatus.Any(c => !c.IsResolved
+                                              && c.Status == Status.Fail
+                                              && c.EventStatus != EventStatus.Removed
+                                              && c.TriageStatus != TriageStatus.Unknown
+                                              && !c.IsExpired)
+        ||
+        apprenticeship.ApprenticeshipUpdate.Any(c => c.Status == ApprenticeshipUpdateStatus.Pending
+                                                     && (c.Originator == Originator.Employer || c.Originator == Originator.Provider))
+        ||
+        apprenticeship.OverlappingTrainingDateRequests.Any(c => c.Status == OverlappingTrainingDateRequestStatus.Pending)
+        ||
+        (apprenticeship.CocApprovalItems != null && apprenticeship.CocApprovalItems.Any(item => item.Status == CocApprovalItemStatus.Pending))
+        ||
+        (apprenticeship.CocApprovalItems != null && apprenticeship.CocApprovalItems.Any(item =>
+            item.Status == CocApprovalItemStatus.AutoApproved && item.EmployerAcknowledgedAt == null));
 
-        return apprenticeships.Where(apprenticeship =>
-            !apprenticeship.DataLockStatus.Any(c => !c.IsResolved
-                                                    && c.Status == Status.Fail
-                                                    && c.EventStatus != EventStatus.Removed
-                                                    && c.TriageStatus != TriageStatus.Unknown
-                                                    && !c.IsExpired)
-            &&
-            (apprenticeship.ApprenticeshipUpdate.Count == 0 || apprenticeship.ApprenticeshipUpdate.All(c => c.Status != ApprenticeshipUpdateStatus.Pending))
-            &&
-            (apprenticeship.OverlappingTrainingDateRequests.Count == 0 || apprenticeship.OverlappingTrainingDateRequests.All(c => c.Status != OverlappingTrainingDateRequestStatus.Pending)));
-    }
+    private static readonly Expression<Func<Apprenticeship, bool>> EmployerHasNoAlert = apprenticeship =>
+        !apprenticeship.DataLockStatus.Any(c => !c.IsResolved
+                                                && c.Status == Status.Fail
+                                                && c.EventStatus != EventStatus.Removed
+                                                && c.TriageStatus != TriageStatus.Unknown
+                                                && !c.IsExpired)
+        &&
+        !apprenticeship.ApprenticeshipUpdate.Any(c => c.Status == ApprenticeshipUpdateStatus.Pending)
+        &&
+        !apprenticeship.OverlappingTrainingDateRequests.Any(c => c.Status == OverlappingTrainingDateRequestStatus.Pending)
+        &&
+        (apprenticeship.CocApprovalItems == null || !apprenticeship.CocApprovalItems.Any(item => item.Status == CocApprovalItemStatus.Pending))
+        &&
+        (apprenticeship.CocApprovalItems == null || !apprenticeship.CocApprovalItems.Any(item =>
+            item.Status == CocApprovalItemStatus.AutoApproved && item.EmployerAcknowledgedAt == null));
 
     public static IQueryable<Apprenticeship> WithProviderOrEmployerId(this IQueryable<Apprenticeship> apprenticeships, IEmployerProviderIdentifier identifier)
     {
@@ -221,6 +243,7 @@ public static class QueryableApprenticeshipsExtensions
             ? apprenticeships
                 .Include(app => app.ApprenticeshipConfirmationStatus)
                 .Include(app => app.Cohort)
+                .Include(app => app.CocApprovalItems)
                 .Where(app => app.Cohort.EmployerAccountId == identifier.EmployerAccountId)
             : apprenticeships;
     }
@@ -244,6 +267,15 @@ public static class QueryableApprenticeshipsExtensions
 
             case Alerts.ConfirmDates:
                 return FilterApprenticeshipByAlertForConfirmDates(apprenticeships, isProvider);
+
+            case Alerts.IlrChangeInvalid:
+                return FilterApprenticeshipByAlertForIlrChangeInvalid(apprenticeships, isProvider);
+
+            case Alerts.ChangesDeclined:
+                return FilterApprenticeshipByAlertForChangesDeclined(apprenticeships, isProvider);
+
+            case Alerts.ViewChanges:
+                return FilterApprenticeshipByAlertForViewChanges(apprenticeships, isProvider);
 
             default:
                 throw new ArgumentOutOfRangeException(nameof(alert), alert, null);
@@ -357,5 +389,41 @@ public static class QueryableApprenticeshipsExtensions
         return isProvider
             ? apprenticeships
             : apprenticeships.Where(a => a.OverlappingTrainingDateRequests.Any(c => c.Status == OverlappingTrainingDateRequestStatus.Pending));
+    }
+
+    private static IQueryable<Apprenticeship> FilterApprenticeshipByAlertForIlrChangeInvalid(IQueryable<Apprenticeship> apprenticeships, bool isProvider)
+    {
+        if (!isProvider)
+        {
+            return apprenticeships.Where(_ => false);
+        }
+
+        return apprenticeships.Where(a =>
+            a.CocApprovalItems != null &&
+            a.CocApprovalItems.Any(item =>
+                item.Status == CocApprovalItemStatus.AutoRejected
+                && item.ProviderAcknowledgedAt == null));
+    }
+
+    private static IQueryable<Apprenticeship> FilterApprenticeshipByAlertForChangesDeclined(IQueryable<Apprenticeship> apprenticeships, bool isProvider)
+    {
+        if (!isProvider)
+        {
+            return apprenticeships.Where(_ => false);
+        }
+
+        return apprenticeships.Where(a =>
+            a.CocApprovalItems != null &&
+            a.CocApprovalItems.Any(item =>
+                item.Status == CocApprovalItemStatus.EmployerRejected
+                && item.ProviderAcknowledgedAt == null));
+    }
+
+    private static IQueryable<Apprenticeship> FilterApprenticeshipByAlertForViewChanges(IQueryable<Apprenticeship> apprenticeships, bool isProvider)
+    {
+        return isProvider
+            ? apprenticeships
+            : apprenticeships.Where(a => a.CocApprovalItems.Any(item =>
+                item.Status == CocApprovalItemStatus.AutoApproved && item.EmployerAcknowledgedAt == null));
     }
 }

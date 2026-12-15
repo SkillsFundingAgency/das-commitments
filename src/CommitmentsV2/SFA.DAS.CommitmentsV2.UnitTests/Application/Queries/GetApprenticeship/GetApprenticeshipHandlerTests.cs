@@ -29,6 +29,15 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Application.Queries.GetApprenticeship
             _fixture.VerifyResultMapping();
         }
 
+        [Test]
+        public async Task Handle_WhenApprovalRequestIsPending_ThenShouldReturnPendingApprovalRequestId()
+        {
+            await _fixture.SetFieldStatus(CocApprovalItemStatus.Pending);
+
+            var result = await _fixture.Handle();
+            result.PendingApprovalRequestId.Should().Be(_fixture.FieldRow.Id);
+        }
+
         [TestCase(LearningType.Apprenticeship)]
         [TestCase(LearningType.FoundationApprenticeship)]
         [TestCase(LearningType.ApprenticeshipUnit)]
@@ -49,6 +58,24 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Application.Queries.GetApprenticeship
         }
 
         [Test]
+        public async Task Handle_WhenHiringPaymentExists_ThenShouldReturnHiringPaymentStatus()
+        {
+            await _fixture.SetHiringPaymentStatus(HiringPaymentStatus.EligibleForFirstPayment);
+
+            var result = await _fixture.Handle();
+
+            result.HiringPaymentStatus.Should().Be((int)HiringPaymentStatus.EligibleForFirstPayment);
+        }
+
+        [Test]
+        public async Task Handle_WhenHiringPaymentDoesNotExist_ThenShouldReturnNullHiringPaymentStatus()
+        {
+            var result = await _fixture.Handle();
+
+            result.HiringPaymentStatus.Should().BeNull();
+        }
+
+        [Test]
         public async Task Handle_WhenCourseCodeIsEmpty_ThenShouldDefaultLearningTypeToApprenticeship()
         {
             await _fixture.ClearCourseCode();
@@ -64,6 +91,7 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Application.Queries.GetApprenticeship
             private Fixture _autoFixture;
             public long ApprenticeshipId { get; private set; }
             public long AccountLegalEntityId { get; private set; }
+            public CocApprovalItem FieldRow { get; private set; }
             public Apprenticeship Apprenticeship { get; private set; }
             public Cohort Cohort { get; private set; }
             public Provider Provider { get; private set; }
@@ -82,7 +110,6 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Application.Queries.GetApprenticeship
                 _autoFixture = new Fixture();
 
                 AccountLegalEntityId = _autoFixture.Create<long>();
-
                 _db = new ProviderCommitmentsDbContext(new DbContextOptionsBuilder<ProviderCommitmentsDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString(), b => b.EnableNullChecks(false)).Options);
                 SeedData();
 
@@ -144,6 +171,7 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Application.Queries.GetApprenticeship
 
                 var previousCohort = new Cohort
                 {
+                    Id = _autoFixture.Create<long>(),
                     ProviderId = Provider.UkPrn,
                     Provider = Provider,
                     EmployerAccountId = previousAccount.Id,
@@ -195,7 +223,7 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Application.Queries.GetApprenticeship
                     StopDate = _autoFixture.Create<DateTime>(),
                     WithdrawnReasonCode = _autoFixture.Create<int?>(),
                     PaymentFreezeDate = DateTime.UtcNow.Date.AddDays(-7),
-                    FreezePaymentsReason = FreezePaymentsReason.LearnerOnBreak,
+                    FreezePaymentsReason = FreezePaymentsReason.LearnerOnBreak
                 };
 
                 switch (Apprenticeship.PaymentStatus)
@@ -216,8 +244,24 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Application.Queries.GetApprenticeship
                 Course = _autoFixture.Build<Course>().With(c => c.LarsCode, courseCode).Create();
                 _db.Courses.Add(Course);
 
+                FieldRow = new CocApprovalItem
+                {
+                    Id = _autoFixture.Create<Guid>(),
+                    ApprenticeshipId = ApprenticeshipId,
+                    Status = CocApprovalItemStatus.AutoApproved,
+                    Field = "Firstname",
+                    Old = "Ann",
+                    New = "Anne",
+                    LearningKey = Guid.NewGuid(),
+                    LearningType = CocLearningType.Apprenticeship,
+                    UKPRN = "10000000",
+                    ULN = "1234567890"
+                };
+                _db.CocApprovalItems.Add(FieldRow);
+
                 _db.SaveChanges();
             }
+
             public async Task SetCourseLearningType(LearningType learningType)
             {
                 Course.LearningType = learningType;
@@ -225,11 +269,28 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Application.Queries.GetApprenticeship
                 await _db.SaveChangesAsync();
             }
 
+            public async Task SetFieldStatus(CocApprovalItemStatus status)
+            {
+                FieldRow.Status = status;
+                _db.CocApprovalItems.Update(FieldRow);
+                await _db.SaveChangesAsync();
+            }
 
             public async Task ClearCourseCode()
             {
                 Apprenticeship.CourseCode = string.Empty;
                 _db.Apprenticeships.Update(Apprenticeship);
+                await _db.SaveChangesAsync();
+            }
+
+            public async Task SetHiringPaymentStatus(HiringPaymentStatus status)
+            {
+                _db.HiringPayments.Add(new HiringPayment
+                {
+                    ApprenticeshipId = ApprenticeshipId,
+                    Created = DateTime.UtcNow,
+                    Status = status
+                });
                 await _db.SaveChangesAsync();
             }
 
@@ -293,6 +354,7 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Application.Queries.GetApprenticeship
                 _result.ApprenticeshipPriorLearning.IsDurationReducedByRpl.Should().Be(Apprenticeship.PriorLearning.IsDurationReducedByRpl);
                 _result.EmployerVerificationStatus.Should().BeNull();
                 _result.EmployerVerificationNotes.Should().BeNull();
+                _result.PendingApprovalRequestId.Should().BeNull();
             }
 
             public void Dispose()

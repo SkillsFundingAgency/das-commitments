@@ -345,6 +345,80 @@ public class WhenFilteringApprenticeships
     }
 
     [Test]
+    public void ThenShouldFilterStatuses()
+    {
+        //Arrange
+        var apprenticeships = new List<Apprenticeship>
+        {
+            new() { Id = 1, PaymentStatus = PaymentStatus.Paused },
+            new() { Id = 2, PaymentStatus = PaymentStatus.Completed },
+            new() { Id = 3, PaymentStatus = PaymentStatus.Withdrawn }
+        }.AsQueryable();
+
+        var filterValues = new ApprenticeshipSearchFilters
+        {
+            Statuses = [ApprenticeshipStatus.Paused, ApprenticeshipStatus.Completed]
+        };
+
+        //Act
+        var result = apprenticeships.Filter(filterValues).ToList();
+
+        //Assert
+        result.Should().HaveCount(2);
+        result.Should().OnlyContain(x => x.Id == 1 || x.Id == 2);
+    }
+
+    [Test]
+    public void ThenShouldFilterCombinedStatusAndStatuses()
+    {
+        //Arrange
+        var apprenticeships = new List<Apprenticeship>
+        {
+            new() { Id = 1, PaymentStatus = PaymentStatus.Active, StartDate = DateTime.UtcNow.AddMonths(-1) },
+            new() { Id = 2, PaymentStatus = PaymentStatus.Paused },
+            new() { Id = 3, PaymentStatus = PaymentStatus.Completed }
+        }.AsQueryable();
+
+        var filterValues = new ApprenticeshipSearchFilters
+        {
+            Status = ApprenticeshipStatus.Live,
+            Statuses = [ApprenticeshipStatus.Paused]
+        };
+
+        //Act
+        var result = apprenticeships.Filter(filterValues).ToList();
+
+        //Assert
+        result.Should().HaveCount(2);
+        result.Should().OnlyContain(x => x.Id == 1 || x.Id == 2);
+    }
+    
+    [Test]
+    public void ThenShouldFilterCombinedStatusAndStatusesWithSameStatus()
+    {
+        //Arrange
+        var apprenticeships = new List<Apprenticeship>
+        {
+            new() { Id = 1, PaymentStatus = PaymentStatus.Active, StartDate = DateTime.UtcNow.AddMonths(-1) },
+            new() { Id = 2, PaymentStatus = PaymentStatus.Paused },
+            new() { Id = 3, PaymentStatus = PaymentStatus.Completed }
+        }.AsQueryable();
+
+        var filterValues = new ApprenticeshipSearchFilters
+        {
+            Status = ApprenticeshipStatus.Live,
+            Statuses = [ApprenticeshipStatus.Live, ApprenticeshipStatus.Paused]
+        };
+
+        //Act
+        var result = apprenticeships.Filter(filterValues).ToList();
+
+        //Assert
+        result.Should().HaveCount(2);
+        result.Should().OnlyContain(x => x.Id == 1 || x.Id == 2);
+    }
+
+    [Test]
     public void ThenShouldFilterStartDate()
     {
         //Arrange
@@ -562,6 +636,8 @@ public class WhenFilteringApprenticeships
     [TestCase(Alerts.ChangesRequested, "3", true)]
     [TestCase(Alerts.ChangesForReview, "4", true)]
     [TestCase(Alerts.ConfirmDates, "5", false)]
+    [TestCase(Alerts.IlrChangeInvalid, "6", true)]
+    [TestCase(Alerts.ChangesDeclined, "7", true)]
     public void ThenShouldFilterAlert(Alerts alert, string validApprenticeshipUln, bool isProvider)
     {
         //Arrange
@@ -820,6 +896,88 @@ public class WhenFilteringApprenticeships
         Assert.That(result, Has.Count.EqualTo(1));
         Assert.That(result.All(a => a.Uln == "2" && a.DataLockStatus.Any(x => !x.IsExpired)), Is.True);
     }
+    
+    [Test]
+    public void ThenShouldFilterByCohortTransferSenderId()
+    {
+        //Arrange
+        long? filterValue = 1000;
+
+        var apprenticeships = new List<Apprenticeship>
+        {
+            new()
+            {
+                Cohort = new Cohort
+                {
+                    TransferSenderId = filterValue,
+                }
+            },
+            new()
+            {
+                Cohort = new Cohort
+                {
+                    TransferSenderId = filterValue,
+                }
+            },
+            new()
+            {
+                Cohort = new Cohort
+                {
+                    TransferSenderId = 1,
+                }
+            },
+            new()
+            {
+                Cohort = null
+            }
+        }.AsQueryable();
+
+        //Act
+        var result = apprenticeships.Filter(new ApprenticeshipSearchFilters { TransferSenderId = filterValue }).ToList();
+
+        //Assert
+        result.Should().HaveCount(2);
+        result.Should().AllSatisfy(a => a.Cohort.TransferSenderId.Should().Be(filterValue));
+    }
+
+    [Test]
+    public void ThenShouldFilterByLastUpdatedOnOrAfterFilterValue()
+    {
+        //Arrange
+        var filterValue = new DateTime(2025, 6, 1, 12, 0, 0);
+
+        var apprenticeships = new List<Apprenticeship>
+        {
+            new() { Uln = "Before", LastUpdated = filterValue.AddSeconds(-1) },
+            new() { Uln = "Equal", LastUpdated = filterValue },
+            new() { Uln = "After", LastUpdated = filterValue.AddDays(1) },
+            new() { Uln = "Null", LastUpdated = null }
+        }.AsQueryable();
+
+        //Act
+        var result = apprenticeships.Filter(new ApprenticeshipSearchFilters { LastUpdated = filterValue }).ToList();
+
+        //Assert
+        result.Select(a => a.Uln).Should().BeEquivalentTo("Equal", "After");
+    }
+
+    [Test]
+    public void ThenShouldNotFilterByLastUpdatedWhenNoFilterValue()
+    {
+        //Arrange
+        var apprenticeships = new List<Apprenticeship>
+        {
+            new() { LastUpdated = DateTime.MinValue },
+            new() { LastUpdated = DateTime.UtcNow },
+            new() { LastUpdated = null }
+        }.AsQueryable();
+
+        //Act
+        var result = apprenticeships.Filter(new ApprenticeshipSearchFilters { LastUpdated = null }).ToList();
+
+        //Assert
+        result.Should().HaveCount(3);
+    }
 
     private static AccountLegalEntity CreateAccountLegalEntity(string name)
     {
@@ -895,6 +1053,30 @@ public class WhenFilteringApprenticeships
                     new()
                     {
                         Status = OverlappingTrainingDateRequestStatus.Pending,
+                    }
+                }
+            },
+            new()
+            {
+                Uln = "6",
+                CocApprovalItems = new List<CocApprovalItem>
+                {
+                    new()
+                    {
+                        Field = nameof(CocChangeField.Prices),
+                        Status = CocApprovalItemStatus.AutoRejected
+                    }
+                }
+            },
+            new()
+            {
+                Uln = "7",
+                CocApprovalItems = new List<CocApprovalItem>
+                {
+                    new()
+                    {
+                        Field = nameof(CocChangeField.Prices),
+                        Status = CocApprovalItemStatus.EmployerRejected
                     }
                 }
             },

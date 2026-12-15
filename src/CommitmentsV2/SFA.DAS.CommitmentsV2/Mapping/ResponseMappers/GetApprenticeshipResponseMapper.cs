@@ -67,7 +67,12 @@ public class GetApprenticeshipResponseMapper : IMapper<GetApprenticeshipQueryRes
             LearningType = source.LearningType,
             EmployerVerificationStatus = (int?)source.EmployerVerificationStatus,
             EmployerVerificationNotes = source.EmployerVerificationNotes,
-            HasChangeHistory = source.HasChangeHistory
+            HiringPaymentStatus = source.HiringPaymentStatus,
+            HasChangeHistory = source.HasChangeHistory,
+            HasUnacknowledgedInvalidIlrChanges = source.HasUnacknowledgedInvalidIlrChanges,
+            HasUnacknowledgedDeclinedChanges = source.HasUnacknowledgedDeclinedChanges,
+            PendingApprovalRequestId = source.PendingApprovalRequestId,
+            HasAutoApprovedRequests = source.HasAutoApprovedRequests
         });
     }
 }

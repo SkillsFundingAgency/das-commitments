@@ -5,7 +5,9 @@ using SFA.DAS.CommitmentsV2.Data;
 using SFA.DAS.CommitmentsV2.Data.Extensions;
 using SFA.DAS.CommitmentsV2.Domain.Exceptions;
 using SFA.DAS.CommitmentsV2.Domain.Interfaces;
+using SFA.DAS.CommitmentsV2.Extensions;
 using SFA.DAS.CommitmentsV2.Messages.Commands;
+using SFA.DAS.CommitmentsV2.Models;
 using SFA.DAS.CommitmentsV2.Shared.Interfaces;
 using SFA.DAS.CommitmentsV2.Types;
 using SFA.DAS.Encoding;
@@ -35,10 +37,18 @@ public class StopApprenticeshipCommandHandler(
 
             var apprenticeship = await dbContext.Value.GetApprenticeshipAggregate(request.ApprenticeshipId, cancellationToken);
 
+            EnsureProviderHasNotLockedWithdrawals(apprenticeship);
+
             await EnsureApprenticeshipUnitCanBeStopped(apprenticeship.CourseCode, request.ApprenticeshipId, request.UserInfo, cancellationToken);
 
+            var appliedDate = currentDate.UtcNow;
+            var previousStatus = apprenticeship.GetApprenticeshipStatus(appliedDate);
             apprenticeship.StopApprenticeship(request.StopDate, request.AccountId, request.MadeRedundant, request.UserInfo, currentDate, request.Party);
             await dbContext.Value.SaveChangesAsync(cancellationToken);
+
+            var source = request.UserInfo.IsSystem() ? LearningSourceType.ApprovalAPI : LearningSourceType.ManualChange;
+            await apprenticeship.SendStatusChangeHistory(previousStatus, appliedDate, source,
+                history => nserviceBusContext.Send(history), userInfo: request.UserInfo);
 
             logger.LogInformation("Stopped apprenticeship. Apprenticeship-Id:{ApprenticeshipId}",
                 request.ApprenticeshipId);
@@ -110,6 +120,14 @@ public class StopApprenticeshipCommandHandler(
         {
             throw new DomainException(nameof(apprenticeshipId),
                 $"Apprenticeship {apprenticeshipId} is an Apprenticeship Unit and cannot be stopped via the service");
+        }
+    }
+
+    private void EnsureProviderHasNotLockedWithdrawals(Apprenticeship apprenticeship)
+    {
+        if(commitmentsV2Configuration.CoCApprovalsConfiguration != null && commitmentsV2Configuration.CoCApprovalsConfiguration.UkPrns.Contains(apprenticeship.Cohort.ProviderId))
+        {
+            throw new DomainException(nameof(apprenticeship), $"The Training Provider has locked withdrawals and you cannot stop apprenticeships, this can only be done by the provider");
         }
     }
 }

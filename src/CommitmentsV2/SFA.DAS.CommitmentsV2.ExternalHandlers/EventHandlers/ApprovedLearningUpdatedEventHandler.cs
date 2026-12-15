@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using NServiceBus;
 using SFA.DAS.CommitmentsV2.Data;
 using SFA.DAS.CommitmentsV2.Domain.Exceptions;
+using SFA.DAS.CommitmentsV2.Models;
 using SFA.DAS.CommitmentsV2.Types;
 using SFA.DAS.Learning.Types;
 
@@ -33,6 +34,7 @@ public class ApprovedLearningUpdatedEventHandler(
                 message.ApprenticeshipId, message.LearningKey);
             var db = dbContext.Value;
             var apprentice = await db.Apprenticeships
+                .Include(t => t.PriceHistory)
                 .SingleOrDefaultAsync(t => t.Id == message.ApprenticeshipId);
 
             if (apprentice == null)
@@ -40,9 +42,21 @@ public class ApprovedLearningUpdatedEventHandler(
                 throw new DomainException(nameof(apprentice), $"Apprenticeship with Id {message.ApprenticeshipId} not found.");
             }
 
-            foreach (var change in message.Changes)
+            foreach (var change in message.Changes ?? [])
             {
                 ApplyChange(message, apprentice, change);
+            }
+
+            var latestPrice = message.Prices?
+                .OrderBy(price => price.EffectiveFrom)
+                .LastOrDefault();
+
+            if (latestPrice != null)
+            {
+                apprentice.ApplyLatestApprovedPrice(
+                    latestPrice.TrainingPrice,
+                    latestPrice.AssessmentPrice,
+                    latestPrice.EffectiveFrom);
             }
 
             logger.LogInformation(" Executing {Event} completed", nameof(ApprovedLearningUpdatedEvent));
@@ -74,16 +88,20 @@ public class ApprovedLearningUpdatedEventHandler(
                     ApplyDOBChange(message, apprentice, change);
                     break;
 
-                case ApprovedLearnerChangeType.PlannedStartDate:
+                case ApprovedLearnerChangeType.StartDate:
                     var parsedStartDate = ParseDate(change.Data.New);
                     if (parsedStartDate == null)
                     {
-                        logger.LogWarning("Invalid date for PlannedStartDate change for ApprenticeshipId {ApprenticeshipId}: {NewValue}", message.ApprenticeshipId, change.Data.New);
+                        logger.LogWarning("Invalid date for StartDate change for ApprenticeshipId {ApprenticeshipId}: {NewValue}", message.ApprenticeshipId, change.Data.New);
                         return;
                     }
 
                     apprentice.StartDate = ParseFirstDayOfMonth(parsedStartDate);
                     apprentice.ActualStartDate = parsedStartDate;
+                    if (apprentice.PriceHistory.Count == 1)
+                    {
+                        apprentice.PriceHistory.Single().FromDate = apprentice.StartDate.Value;
+                    }
                     break;
 
                 case ApprovedLearnerChangeType.PlannedEndDate:
@@ -105,8 +123,6 @@ public class ApprovedLearningUpdatedEventHandler(
         {
             logger.LogWarning("Unknown change type '{ChangeType}' for ApprenticeshipId {ApprenticeshipId}", change.ChangeType, message?.ApprenticeshipId);
         }
-
-        return;
     }
 
     private void ApplyDOBChange(ApprovedLearningUpdatedEvent message, Models.Apprenticeship apprentice, ApprenticeshipFieldChange change)
@@ -118,7 +134,6 @@ public class ApprovedLearningUpdatedEventHandler(
             return;
         }
         apprentice.DateOfBirth = parsedDOB;
-        return;
     }
 
     private static DateTime? ParseDate(string dateString)

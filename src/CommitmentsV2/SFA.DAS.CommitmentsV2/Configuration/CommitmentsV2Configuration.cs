@@ -29,4 +29,7 @@ public class CommitmentsV2Configuration
     public string ReplayApprenticeshipCreatedEventsJobSchedule { get; set; }
     public bool ReplayApprenticeshipCreatedEventsDryRun { get; set; } = true;
     public bool LearningWithdrawalsIsActive { get; set; }
+    public bool CoCApprovalsActive { get; set; }
+    public CocApprovalsConfiguration CoCApprovalsConfiguration { get; set; }
+
 }

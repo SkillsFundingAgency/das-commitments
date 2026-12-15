@@ -1,6 +1,6 @@
 using SFA.DAS.CommitmentsV2.Data;
 using SFA.DAS.CommitmentsV2.Data.QueryExtensions;
-using SFA.DAS.CommitmentsV2.Extensions;
+using SFA.DAS.CommitmentsV2.Models;
 using SFA.DAS.CommitmentsV2.Types;
 
 namespace SFA.DAS.CommitmentsV2.Application.Queries.GetApprenticeship;
@@ -9,7 +9,6 @@ public class GetApprenticeshipQueryHandler(Lazy<ProviderCommitmentsDbContext> db
 {
     public async Task<GetApprenticeshipQueryResult> Handle(GetApprenticeshipQuery request, CancellationToken cancellationToken)
     {
-
         var db = dbContext.Value;
         var result = await db.Apprenticeships
             .Include(x => x.FlexibleEmployment)
@@ -76,7 +75,11 @@ public class GetApprenticeshipQueryHandler(Lazy<ProviderCommitmentsDbContext> db
                         TrainingTotalHours = apprenticeship.TrainingTotalHours,
                         EmployerHasEditedCost = apprenticeship.EmployerHasEditedCost,
                         EmployerVerificationStatus = apprenticeship.EmployerVerificationRequest == null ? null : apprenticeship.EmployerVerificationRequest.Status,
-                        EmployerVerificationNotes = apprenticeship.EmployerVerificationRequest == null ? null : apprenticeship.EmployerVerificationRequest.Notes
+                        EmployerVerificationNotes = apprenticeship.EmployerVerificationRequest == null ? null : apprenticeship.EmployerVerificationRequest.Notes,
+                        HiringPaymentStatus = db.HiringPayments
+                            .Where(hiringPayment => hiringPayment.ApprenticeshipId == apprenticeship.Id)
+                            .Select(hiringPayment => (int?)hiringPayment.Status)
+                            .FirstOrDefault()
                     },
                 cancellationToken);
 
@@ -97,6 +100,29 @@ public class GetApprenticeshipQueryHandler(Lazy<ProviderCommitmentsDbContext> db
         result.LearningType = learningType ?? LearningType.Apprenticeship;
         result.HasChangeHistory = await db.LearningChangeHistory.AsNoTracking().AnyAsync(t => t.ApprenticeshipId == request.ApprenticeshipId, cancellationToken);
 
+        result.HasUnacknowledgedInvalidIlrChanges = await db.CocApprovalItems.AsNoTracking().AnyAsync(item =>
+            item.ApprenticeshipId == request.ApprenticeshipId
+            && item.Status == CocApprovalItemStatus.AutoRejected
+            && item.ProviderAcknowledgedAt == null, cancellationToken);
+
+        result.HasUnacknowledgedDeclinedChanges = await db.CocApprovalItems.AsNoTracking().AnyAsync(item =>
+            item.ApprenticeshipId == request.ApprenticeshipId
+            && item.Status == CocApprovalItemStatus.EmployerRejected
+            && item.ProviderAcknowledgedAt == null, cancellationToken);
+
+        var pendingItem = await db.CocApprovalItems.AsNoTracking().FirstOrDefaultAsync(item =>
+            item.ApprenticeshipId == request.ApprenticeshipId
+            && item.Status == CocApprovalItemStatus.Pending, cancellationToken);
+
+        if (pendingItem != null)
+        {
+            result.PendingApprovalRequestId = pendingItem.Id;
+        }
+
+        result.HasAutoApprovedRequests = await db.CocApprovalItems.AsNoTracking().AnyAsync(item =>
+            item.ApprenticeshipId == request.ApprenticeshipId
+            && item.Status == CocApprovalItemStatus.AutoApproved
+            && item.EmployerAcknowledgedAt == null, cancellationToken);
         return result;
-    }   
+    }
 }

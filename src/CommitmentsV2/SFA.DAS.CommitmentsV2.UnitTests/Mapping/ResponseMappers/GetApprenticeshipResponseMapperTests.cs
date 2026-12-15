@@ -146,6 +146,26 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Mapping.ResponseMappers
         }
 
         [Test]
+        public async Task HiringPaymentStatusIsMappedCorrectly()
+        {
+            _source.HiringPaymentStatus = (int)HiringPaymentStatus.EligibleForFirstPayment;
+
+            _result = await _mapper.Map(TestHelper.Clone(_source));
+
+            _result.HiringPaymentStatus.Should().Be(_source.HiringPaymentStatus);
+        }
+
+        [Test]
+        public async Task HiringPaymentStatusIsNullWhenNotSet()
+        {
+            _source.HiringPaymentStatus = null;
+
+            _result = await _mapper.Map(TestHelper.Clone(_source));
+
+            _result.HiringPaymentStatus.Should().BeNull();
+        }
+
+        [Test]
         public void WithdrawnReasonCodeIsMappedCorrectly()
         {
             _result.WithdrawnReasonCode.Should().Be(_source.WithdrawnReasonCode);
@@ -171,6 +191,12 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Mapping.ResponseMappers
         }
 
         [Test]
+        public void HasUnacknowledgedDeclinedChangesIsMappedCorrectly()
+        {
+            _result.HasUnacknowledgedDeclinedChanges.Should().Be(_source.HasUnacknowledgedDeclinedChanges);
+        }
+
+        [Test]
         public async Task FreezeStatusIsDerivedFromPaymentFreezeDate()
         {
             _source.PaymentFreezeDate = null;
@@ -180,6 +206,12 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Mapping.ResponseMappers
 
             _result.FreezeStatus.Should().BeFalse();
             _result.PaymentFreezeDate.Should().BeNull();
+        }
+
+        [Test]
+        public void PendingApprovalRequestIdIsMappedCorrectly()
+        {
+            _result.PendingApprovalRequestId.Should().Be(_source.PendingApprovalRequestId);
         }
     }
 }

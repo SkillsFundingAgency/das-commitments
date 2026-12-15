@@ -1,8 +1,10 @@
 using System.ComponentModel.DataAnnotations.Schema;
+using SFA.DAS.CommitmentsV2.Api.Types.Requests;
 using SFA.DAS.CommitmentsV2.Application.Commands.UpdateApprenticeshipStopDate;
 using SFA.DAS.CommitmentsV2.Domain.Exceptions;
 using SFA.DAS.CommitmentsV2.Domain.Extensions;
 using SFA.DAS.CommitmentsV2.Extensions;
+using SFA.DAS.CommitmentsV2.Mapping.CocApprovals;
 using SFA.DAS.CommitmentsV2.Messages.Events;
 using SFA.DAS.CommitmentsV2.Models.Interfaces;
 using SFA.DAS.CommitmentsV2.Shared.Interfaces;
@@ -18,6 +20,7 @@ public class Apprenticeship : ApprenticeshipBase, ITrackableEntity
     public virtual ICollection<PriceHistory> PriceHistory { get; set; }
     public virtual ICollection<ChangeOfPartyRequest> ChangeOfPartyRequests { get; set; }
     public virtual ICollection<ApprovalRequest> ApprovalRequests { get; set; }
+    public virtual ICollection<CocApprovalItem> CocApprovalItems { get; set; }
     public virtual ApprenticeshipBase Continuation { get; set; }
     public virtual EmployerVerificationRequest EmployerVerificationRequest { get; set; }
 
@@ -127,7 +130,7 @@ public class Apprenticeship : ApprenticeshipBase, ITrackableEntity
         ChangeTrackingSession.TrackUpdate(update);
         ChangeTrackingSession.TrackUpdate(this);
 
-        ApplyApprenticeshipUpdatesToApprenticeship(update, currentDateTime.UtcNow, learningType);
+        ApplyApprenticeshipUpdatesToApprenticeship(update, currentDateTime.UtcNow);
         PendingUpdateOriginator = null;
         update.Status = ApprenticeshipUpdateStatus.Approved;
 
@@ -267,6 +270,54 @@ public class Apprenticeship : ApprenticeshipBase, ITrackableEntity
         PriceHistory = updatedPriceHistory;
     }
 
+    public void ApplyLatestApprovedPrice(decimal trainingPrice, decimal assessmentPrice, DateTime effectiveFrom)
+    {
+        PriceHistory ??= new List<PriceHistory>();
+
+        var submitted = new[]
+        {
+            new PriceRecord
+            {
+                TrainingPrice = trainingPrice,
+                AssessmentPrice = assessmentPrice,
+                EffectiveFrom = effectiveFrom.Date
+            }
+        };
+
+        if (new PriceScheduleMapper().LatestEpisodesMatch(PriceHistory, submitted))
+        {
+            return;
+        }
+
+        var cost = trainingPrice + assessmentPrice;
+        var openEpisode = PriceHistory.FirstOrDefault(history => history.ToDate == null);
+
+        if (openEpisode != null &&
+            openEpisode.FromDate.Year == effectiveFrom.Year &&
+            openEpisode.FromDate.Month == effectiveFrom.Month)
+        {
+            openEpisode.TrainingPrice = trainingPrice;
+            openEpisode.AssessmentPrice = assessmentPrice;
+            openEpisode.Cost = cost;
+            return;
+        }
+
+        if (openEpisode != null)
+        {
+            openEpisode.ToDate = effectiveFrom.Date.AddDays(-1);
+        }
+
+        PriceHistory.Add(new PriceHistory
+        {
+            ApprenticeshipId = Id,
+            TrainingPrice = trainingPrice,
+            AssessmentPrice = assessmentPrice,
+            Cost = cost,
+            FromDate = effectiveFrom.Date,
+            ToDate = null
+        });
+    }
+
     public void UpdateCourse(Party party, string courseCode, string courseName, ProgrammeType programmeType, UserInfo userInfo, string standardUId, string version, DateTime approvedOn, string learningType)
     {
         StartTrackingSession(UserAction.UpdateCourse, party, Cohort.EmployerAccountId, Cohort.ProviderId, userInfo);
@@ -375,7 +426,7 @@ public class Apprenticeship : ApprenticeshipBase, ITrackableEntity
         return newPriceHistory.ToList();
     }
 
-    private void ApplyApprenticeshipUpdatesToApprenticeship(ApprenticeshipUpdate update, DateTime approvedOn, LearningType? learningType)
+    private void ApplyApprenticeshipUpdatesToApprenticeship(ApprenticeshipUpdate update, DateTime approvedOn)
     {
         if (!string.IsNullOrEmpty(update.FirstName))
         {
@@ -420,11 +471,34 @@ public class Apprenticeship : ApprenticeshipBase, ITrackableEntity
             FlexibleEmployment.EmploymentPrice = update.EmploymentPrice;
         }
 
+        UpdateTrainingCourse(update);
+
+        if (update.DateOfBirth.HasValue)
+        {
+            DateOfBirth = update.DateOfBirth;
+        }
+
+        if (update.StartDate.HasValue)
+        {
+            StartDate = update.StartDate;
+            ActualStartDate = null;
+        }
+
+        if (update.EndDate.HasValue)
+        {
+            EndDate = update.EndDate;
+        }
+
+        UpdatePrice(update);
+    }
+
+    private void UpdateTrainingCourse(ApprenticeshipUpdate update)
+    {
         if (update.TrainingType.HasValue)
         {
             ProgrammeType = update.TrainingType;
 
-            if (update.TrainingType.Value == Types.ProgrammeType.Framework || learningType == LearningType.ApprenticeshipUnit)
+            if (update.TrainingType.Value == Types.ProgrammeType.Framework)
             {
                 TrainingCourseVersion = null;
                 TrainingCourseVersionConfirmed = false;
@@ -466,24 +540,6 @@ public class Apprenticeship : ApprenticeshipBase, ITrackableEntity
         {
             StandardUId = update.StandardUId;
         }
-
-        if (update.DateOfBirth.HasValue)
-        {
-            DateOfBirth = update.DateOfBirth;
-        }
-
-        if (update.StartDate.HasValue)
-        {
-            StartDate = update.StartDate;
-            ActualStartDate = null;
-        }
-
-        if (update.EndDate.HasValue)
-        {
-            EndDate = update.EndDate;
-        }
-
-        UpdatePrice(update);
     }
 
     private void UpdatePrice(ApprenticeshipUpdate update)
