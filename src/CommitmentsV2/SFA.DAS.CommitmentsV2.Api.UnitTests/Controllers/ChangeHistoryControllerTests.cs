@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using SFA.DAS.CommitmentsV2.Api.Controllers;
+using SFA.DAS.CommitmentsV2.Api.Types.Requests;
 using SFA.DAS.CommitmentsV2.Api.Types.Responses;
 using SFA.DAS.CommitmentsV2.Application.Queries.GetAllChangeHistory;
 using SFA.DAS.CommitmentsV2.Application.Queries.GetChangeHistory;
@@ -108,13 +109,61 @@ public class ChangeHistoryControllerTests
             .ReturnsAsync(changeHistoryQueryResult);
 
         // Act
-        var result = await _controller.GetChangeHistoryForEmployer(accountId) as OkObjectResult;
+        var result = await _controller.GetChangeHistoryForEmployer(accountId, new GetChangeHistoryForEmployerRequest()) as OkObjectResult;
         // Assert
         result.Should().NotBeNull();
         var jsonResult = result as OkObjectResult;
         var getAllChangeHistoryResponse = jsonResult?.Value as GetChangeHistoryForEmployerResponse;
         getAllChangeHistoryResponse.ChangeHistory.Should().HaveCount(changeHistoryQueryResult.ChangeHistory.Count);
         getAllChangeHistoryResponse.ChangeHistory.Should().BeEquivalentTo(changeHistoryQueryResult.ChangeHistory);
+        getAllChangeHistoryResponse.TotalNumberOfRecords.Should().Be(changeHistoryQueryResult.TotalChangeHistoryFound);
+        getAllChangeHistoryResponse.TotalChangeHistory.Should().Be(changeHistoryQueryResult.TotalChangeHistory);
+        getAllChangeHistoryResponse.PageNumber.Should().Be(changeHistoryQueryResult.PageNumber);
+        getAllChangeHistoryResponse.AvailableFrom.Should().Be(changeHistoryQueryResult.AvailableFrom);
+        getAllChangeHistoryResponse.ChangeHistoryFiltersValue.Providers.Should().BeEquivalentTo(changeHistoryQueryResult.Providers);
+    }
+
+    [Test, MoqAutoData]
+    public async Task GetChangeHistoryForEmployer_Then_MapsRequestToQuery(
+        GetChangeHistoryForEmployerRequest request,
+        GetChangeHistoryForEmployerQueryResult changeHistoryQueryResult,
+        long accountId)
+    {
+        // Arrange
+        GetChangeHistoryForEmployerQuery capturedQuery = null;
+        _mediator.Setup(m => m.Send(It.IsAny<GetChangeHistoryForEmployerQuery>(), It.IsAny<CancellationToken>()))
+            .Callback<IRequest<GetChangeHistoryForEmployerQueryResult>, CancellationToken>((q, _) => capturedQuery = (GetChangeHistoryForEmployerQuery)q)
+            .ReturnsAsync(changeHistoryQueryResult);
+
+        // Act
+        await _controller.GetChangeHistoryForEmployer(accountId, request);
+
+        // Assert
+        capturedQuery.Should().NotBeNull();
+        capturedQuery.AccountId.Should().Be(accountId);
+        capturedQuery.PageNumber.Should().Be(request.PageNumber);
+        capturedQuery.PageItemCount.Should().Be(request.PageItemCount);
+        capturedQuery.SortField.Should().Be(request.SortField);
+        capturedQuery.ReverseSort.Should().Be(request.ReverseSort);
+        capturedQuery.SearchFilters.SearchTerm.Should().Be(request.SearchTerm);
+        capturedQuery.SearchFilters.Ukprn.Should().Be(request.SelectedProviderUkprn);
+        capturedQuery.SearchFilters.Decision.Should().Be(request.SelectedDecision);
+    }
+
+    [Test, MoqAutoData]
+    public async Task GetChangeHistoryForEmployer_WithNullRequest_Then_ReturnsOk(
+        GetChangeHistoryForEmployerQueryResult changeHistoryQueryResult,
+        long accountId)
+    {
+        // Arrange
+        _mediator.Setup(m => m.Send(It.Is<GetChangeHistoryForEmployerQuery>(t => t.AccountId == accountId), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(changeHistoryQueryResult);
+
+        // Act
+        var result = await _controller.GetChangeHistoryForEmployer(accountId, null) as OkObjectResult;
+
+        // Assert
+        result.Should().NotBeNull();
     }
 
     [Test, MoqAutoData]
@@ -126,7 +175,7 @@ public class ChangeHistoryControllerTests
                 .ReturnsAsync(new GetChangeHistoryForEmployerQueryResult() { ChangeHistory = new List<ChangeHistory>() });
 
             // Act
-            var result = await _controller.GetChangeHistoryForEmployer(accountId) as ObjectResult;
+            var result = await _controller.GetChangeHistoryForEmployer(accountId, new GetChangeHistoryForEmployerRequest()) as ObjectResult;
             var model = result?.Value as GetChangeHistoryForEmployerResponse;
             // Assert
             model.Should().NotBeNull();
