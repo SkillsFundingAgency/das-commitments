@@ -53,6 +53,16 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Extensions.QueryableApprenticeshipsExt
             });
         }
 
+        [Test]
+        public void ThenCountsAnIlrWithdrawalReversalAsAnEmployerAlert()
+        {
+            var apprenticeship = _apprenticeships.Single(record => record.Id == 2);
+            apprenticeship.RevertIlrWithdrawal();
+
+            Assert.That(_apprenticeships.WithAlerts(true, _parameters), Does.Contain(apprenticeship));
+            Assert.That(_apprenticeships.WithAlerts(false, _parameters), Does.Not.Contain(apprenticeship));
+        }
+
         private static IQueryable<Apprenticeship> GetTestData()
         {
             var apprenticeships = new List<Apprenticeship>

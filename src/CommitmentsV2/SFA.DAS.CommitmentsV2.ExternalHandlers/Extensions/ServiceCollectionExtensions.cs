@@ -50,6 +50,7 @@ public static class ServiceCollectionExtensions
                     t == typeof(InstalmentEmploymentVerificationFailed) ||
                     t == typeof(EntityStateChangedEvent) ||
                     t == typeof(LearningWithdrawnEvent) ||
+                    t == typeof(LearningWithdrawalRevertedEvent) ||
                     t == typeof(LearningPausedEvent) ||
                     t.Name.EndsWith("Event"));
 

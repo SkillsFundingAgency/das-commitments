@@ -198,6 +198,7 @@ public static class QueryableApprenticeshipsExtensions
                 || item.Status == CocApprovalItemStatus.EmployerRejected)));
 
     private static readonly Expression<Func<Apprenticeship, bool>> EmployerHasAlert = apprenticeship =>
+        apprenticeship.IlrWithdrawalReverted ||
         apprenticeship.DataLockStatus.Any(c => !c.IsResolved
                                               && c.Status == Status.Fail
                                               && c.EventStatus != EventStatus.Removed
@@ -215,6 +216,7 @@ public static class QueryableApprenticeshipsExtensions
             item.Status == CocApprovalItemStatus.AutoApproved && item.EmployerAcknowledgedAt == null));
 
     private static readonly Expression<Func<Apprenticeship, bool>> EmployerHasNoAlert = apprenticeship =>
+        !apprenticeship.IlrWithdrawalReverted &&
         !apprenticeship.DataLockStatus.Any(c => !c.IsResolved
                                                 && c.Status == Status.Fail
                                                 && c.EventStatus != EventStatus.Removed
