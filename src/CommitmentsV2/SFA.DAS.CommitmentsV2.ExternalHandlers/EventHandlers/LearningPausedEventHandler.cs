@@ -1,10 +1,9 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
+﻿using Microsoft.Azure.Amqp.Framing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.IdentityModel.Clients.ActiveDirectory;
 using NServiceBus;
+using OpenTelemetry.Resources;
 using SFA.DAS.CommitmentsV2.Api.Types.Responses;
 using SFA.DAS.CommitmentsV2.Configuration;
 using SFA.DAS.CommitmentsV2.Data;
@@ -15,6 +14,10 @@ using SFA.DAS.CommitmentsV2.Models;
 using SFA.DAS.CommitmentsV2.Types;
 using SFA.DAS.Encoding;
 using SFA.DAS.Learning.Types;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 
 namespace SFA.DAS.CommitmentsV2.ExternalHandlers.EventHandlers;
 
@@ -57,8 +60,17 @@ public class LearningPausedEventHandler(
 
             await SendEmailNotification(context, apprentice.Cohort.EmployerAccountId, apprentice.Cohort.Provider.Name, apprentice.Id);
 
-            await apprentice.SendStatusChangeHistory(previousStatus, message.Created, LearningSourceType.ILRStatusChange,
-                history => context.Send(history), learningKey: message.LearningKey);
+            var changeHistory = new StoreLearningHistoryCommand
+            {
+                ApprenticeshipId = apprentice.Id,
+                Source = LearningSourceType.ILRStatusChange,
+                ChangeType = LearningChangeType.AutoApproved,
+                LearningKey = message.LearningKey,
+                AppliedDate = message.Created,
+                Description = $"Learning paused from {message.Created:dd-MMM-yyyy}"
+            };  
+
+            await context.Send(changeHistory);
 
             logger.LogInformation(" Executing {Event} completed", nameof(LearningPausedEvent));
         }
