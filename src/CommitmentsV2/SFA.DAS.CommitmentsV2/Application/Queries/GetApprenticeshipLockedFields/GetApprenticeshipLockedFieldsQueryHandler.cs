@@ -19,7 +19,7 @@ public class GetApprenticeshipLockedFieldsQueryHandler(Lazy<ProviderCommitmentsD
             LockedManualFieldsAndFeatures = new List<string>()
         };
 
-        if (cocApprovals.UkPrns.Contains(providerId) && apprenticeship.OnServicePayments == true)
+        if (apprenticeship.OnServicePayments == true)
         {
             retVal.LockedManualFieldsAndFeatures.AddRange(cocApprovals.LockedManualFields);
             retVal.LockedManualFieldsAndFeatures.Add("Withdrawal");

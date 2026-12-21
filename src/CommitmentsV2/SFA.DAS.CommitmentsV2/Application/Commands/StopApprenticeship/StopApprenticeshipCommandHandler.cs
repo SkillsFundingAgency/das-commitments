@@ -37,7 +37,7 @@ public class StopApprenticeshipCommandHandler(
 
             var apprenticeship = await dbContext.Value.GetApprenticeshipAggregate(request.ApprenticeshipId, cancellationToken);
 
-            EnsureProviderHasNotLockedWithdrawals(apprenticeship);
+            EnsureApprenticeshipOnServicePaymentsIsNotSet(apprenticeship);
 
             await EnsureApprenticeshipUnitCanBeStopped(apprenticeship.CourseCode, request.ApprenticeshipId, request.UserInfo, cancellationToken);
 
@@ -123,11 +123,11 @@ public class StopApprenticeshipCommandHandler(
         }
     }
 
-    private void EnsureProviderHasNotLockedWithdrawals(Apprenticeship apprenticeship)
+    private void EnsureApprenticeshipOnServicePaymentsIsNotSet(Apprenticeship apprenticeship)
     {
-        if(commitmentsV2Configuration.CoCApprovalsConfiguration != null && commitmentsV2Configuration.CoCApprovalsConfiguration.UkPrns.Contains(apprenticeship.Cohort.ProviderId))
+        if (apprenticeship.OnServicePayments == true)
         {
-            throw new DomainException(nameof(apprenticeship), $"The Training Provider has locked withdrawals and you cannot stop apprenticeships, this can only be done by the provider");
+            throw new DomainException(nameof(apprenticeship), $"OnServicePayments has been set for this learner, this learner can only be Withdrawn by the provider");
         }
     }
 }

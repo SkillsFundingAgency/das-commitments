@@ -3,10 +3,10 @@
     public class CocManualLocksValidationTests
     {
         [Test]
-        public async Task When_FirstName_Updated_Should_Error_Depending_On_ProviderId()
+        public async Task When_FirstName_Updated_Should_Error_Depending_OnServicePayments()
         {
             var fixture = new EditApprenticeshipValidationServiceTestsFixture();
-            fixture.SetupMockContextApprenticeship(providerId: 200).SetupCocManualService(200, "FirstName", true);
+            fixture.SetupMockContextApprenticeship().SetupCocManualService("FirstName", true);
 
             var request = fixture.CreateValidationRequest(firstName: "Test");
 
@@ -15,10 +15,10 @@
         }
 
         [Test]
-        public async Task When_LastName_Updated_Should_Error_Depending_On_ProviderId()
+        public async Task When_LastName_Updated_Should_Error_Depending_OnServicePayments()
         {
             var fixture = new EditApprenticeshipValidationServiceTestsFixture();
-            fixture.SetupMockContextApprenticeship(providerId: 200).SetupCocManualService(200, "LastName", true);
+            fixture.SetupMockContextApprenticeship().SetupCocManualService("LastName", true);
 
             var request = fixture.CreateValidationRequest(lastName: "Test");
 
@@ -27,10 +27,10 @@
         }
 
         [Test]
-        public async Task When_DateOfBirth_Updated_Should_Error_Depending_On_ProviderId()
+        public async Task When_DateOfBirth_Updated_Should_Error_Depending_OnServicePayments()
         {
             var fixture = new EditApprenticeshipValidationServiceTestsFixture();
-            fixture.SetupMockContextApprenticeship(providerId: 200).SetupCocManualService(200, "DateOfBirth", true);
+            fixture.SetupMockContextApprenticeship().SetupCocManualService("DateOfBirth", true);
 
             var request = fixture.CreateValidationRequest(dobYear: 2000, dobMonth: 2,  dobDay: 1);
 
@@ -39,10 +39,10 @@
         }
 
         [Test]
-        public async Task When_StartDate_Updated_Should_Error_Depending_On_ProviderId()
+        public async Task When_StartDate_Updated_Should_Error_Depending_OnServicePayments()
         {
             var fixture = new EditApprenticeshipValidationServiceTestsFixture().CourseIsEffectiveFromDate(new DateTime(2021, 1, 1));
-            fixture.SetupMockContextApprenticeship(providerId: 200).SetupCocManualService(200, "StartDate", true);
+            fixture.SetupMockContextApprenticeship().SetupCocManualService("StartDate", true);
 
             var request = fixture.CreateValidationRequest(startYear: 2021, startMonth: 2, endYear: 2022, endMonth: 3);
 
@@ -51,10 +51,10 @@
         }
 
         [Test]
-        public async Task When_EndDate_Updated_Should_Error_Depending_On_ProviderId()
+        public async Task When_EndDate_Updated_Should_Error_Depending_OnServicePayments()
         {
             var fixture = new EditApprenticeshipValidationServiceTestsFixture();
-            fixture.SetupMockContextApprenticeship(providerId: 200).SetupCocManualService(200, "EndDate", true);
+            fixture.SetupMockContextApprenticeship().SetupCocManualService("EndDate", true);
 
             var request = fixture.CreateValidationRequest(endYear: 2026, endMonth: 2);
 
@@ -63,10 +63,10 @@
         }
 
         [Test]
-        public async Task When_Cost_Updated_Should_Error_Depending_On_ProviderId()
+        public async Task When_Cost_Updated_Should_Error_Depending_OnServicePayments()
         {
             var fixture = new EditApprenticeshipValidationServiceTestsFixture();
-            fixture.SetupMockContextApprenticeship(providerId: 200).SetupCocManualService(200, "Cost", true);
+            fixture.SetupMockContextApprenticeship().SetupCocManualService("Cost", true);
 
             var request = fixture.CreateValidationRequest(cost: 1000);
 
@@ -78,7 +78,7 @@
         public async Task When_Cost_Updated_Should_Not_Error_When_OnServicePayments_Not_Enabled()
         {
             var fixture = new EditApprenticeshipValidationServiceTestsFixture();
-            fixture.SetupMockContextApprenticeship(providerId: 200, onServicePayments: false).SetupCocManualService(200, "Cost", true);
+            fixture.SetupMockContextApprenticeship(onServicePayments: false).SetupCocManualService("Cost", true);
 
             var request = fixture.CreateValidationRequest(cost: 1000);
 

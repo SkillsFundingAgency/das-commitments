@@ -26,16 +26,15 @@ public class GetApprenticeshipLockedFieldsQueryHandlerTests
     }
 
     [Test]
-    public async Task Handle_WhenProviderIsInUkprnList_ThenReturnsLockedManualFieldsFromConfigurationPlusWithdrawal()
+    public async Task Handle_WhenLearnerIsOnServicePayments_ThenReturnsLockedManualFieldsFromConfigurationPlusWithdrawal()
     {
         var lockedManualFields = new List<string> { "StartDate", "Cost" };
         var expectedLockedManualFields = new List<string> { "StartDate", "Cost", "Withdrawal" };
 
         _fixture
-            .SeedApprenticeship(providerId: 12345)
+            .SeedApprenticeship(onServicePayments: true)
             .WithConfiguration(new CocApprovalsConfiguration
             {
-                UkPrns = new List<long> { 12345, 99999 },
                 LockedManualFields = lockedManualFields
             });
 
@@ -45,15 +44,14 @@ public class GetApprenticeshipLockedFieldsQueryHandlerTests
     }
 
     [Test]
-    public async Task Handle_WhenProviderIsInUkprnListAndLockedFieldsAreEmpty_ThenReturnsWithdrawalAsLockedFeature()
+    public async Task Handle_WhenLearnerIsOnServicePaymentsAndLockedFieldsAreEmpty_ThenReturnsWithdrawalAsLockedFeature()
     {
         var expectedLockedManualFields = new List<string> { "Withdrawal" };
 
         _fixture
-            .SeedApprenticeship(providerId: 12345)
+            .SeedApprenticeship(onServicePayments: true)
             .WithConfiguration(new CocApprovalsConfiguration
             {
-                UkPrns = new List<long> { 12345, 99999 },
                 LockedManualFields = new List<string>()
             });
 
@@ -63,32 +61,15 @@ public class GetApprenticeshipLockedFieldsQueryHandlerTests
     }
 
     [Test]
-    public async Task Handle_WhenProviderIsNotInUkprnList_ThenReturnsEmptyLockedManualFields()
+    public async Task Handle_WhenOnServicePaymentsFromApprenticeshipIsFalse_ThenReturnsEmptyLockedManualFields()
     {
-        _fixture
-            .SeedApprenticeship(providerId: 12345)
-            .WithConfiguration(new CocApprovalsConfiguration
-            {
-                UkPrns = new List<long> { 54321 },
-                LockedManualFields = new List<string> { "StartDate", "Cost" }
-            });
-
-        var result = await _fixture.Handle();
-
-        result.LockedManualFieldsAndFeatures.Should().BeEmpty();
-    }
-
-    [Test]
-    public async Task Handle_WhenProviderIsInUkprnListButApprenticeship_ButOnServicePaymentsFromApprenticeshipIsFalse_ThenReturnsEmptyLockedManualFields()
-    {
-        var expectedLockedManualFields = new List<string> { "StartDate", "Cost" };
+        var lockedManualFields = new List<string> { "StartDate", "Cost" };
 
         _fixture
-            .SeedApprenticeship(providerId: 12345, onServicePayments: false)
+            .SeedApprenticeship(onServicePayments: false)
             .WithConfiguration(new CocApprovalsConfiguration
             {
-                UkPrns = new List<long> { 12345, 99999 },
-                LockedManualFields = expectedLockedManualFields
+                LockedManualFields = lockedManualFields
             });
 
         var result = await _fixture.Handle();

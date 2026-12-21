@@ -202,9 +202,9 @@ public class EditApprenticeshipValidationServiceTestsFixture
         return this;
     }
 
-    public EditApprenticeshipValidationServiceTestsFixture SetupCocManualService(long providerId, string fieldname, bool isLocked)
+    public EditApprenticeshipValidationServiceTestsFixture SetupCocManualService(string fieldname, bool isLocked)
     {
-        _cocManualApprovalsService.Setup(x => x.IsFieldLockedForProvider(fieldname, providerId, true)).Returns(isLocked);
+        _cocManualApprovalsService.Setup(x => x.IsFieldLockedForLearner(fieldname, true)).Returns(isLocked);
         return this;
     }
 
