@@ -80,6 +80,18 @@ public class PriceChangeDecider(PriceScheduleMapper priceScheduleMapper)
             };
         }
 
+        if (latestPrice != null && IsTotalNotIncreased(history, latestPrice))
+        {
+            return new PriceChangeDecision
+            {
+                Status = CocApprovalItemStatus.AutoApproved,
+                Old = oldJson,
+                New = newJson,
+                StoreNewRow = true,
+                PendingPriceAction = PendingPriceAction.MarkSuperseded
+            };
+        }
+
         return new PriceChangeDecision
         {
             Status = CocApprovalItemStatus.Pending,
@@ -88,6 +100,14 @@ public class PriceChangeDecider(PriceScheduleMapper priceScheduleMapper)
             StoreNewRow = true,
             PendingPriceAction = PendingPriceAction.MarkSuperseded
         };
+    }
+
+    private static bool IsTotalNotIncreased(IEnumerable<PriceHistory> history, PriceRecord latestPrice)
+    {
+        var currentLatestEpisode = history.OrderBy(episode => episode.FromDate).LastOrDefault();
+
+        return currentLatestEpisode != null
+            && latestPrice.TrainingPrice.Value + latestPrice.AssessmentPrice.Value <= currentLatestEpisode.Cost;
     }
 }
 
