@@ -11,5 +11,6 @@ public enum HiringPaymentStatus :short
     IneligibleForSecondPayment = 7,
     PreEmploymentVerificationFailed = 8,
     FirstInstalmentEmploymentVerificationFailed = 9,
-    SecondInstalmentEmploymentVerificationFailed = 10
+    SecondInstalmentEmploymentVerificationFailed = 10,
+    CheckingEligibilityForSecondPayment = 11
 }
