@@ -13,12 +13,12 @@ public class BulkUploadValidateCommandHandler(
     Lazy<ProviderCommitmentsDbContext> dbContext,
     IEmployerAgreementService employerAgreementService,
     RplSettingsConfiguration rplConfig,
-    IValidationService validationService)
+    IValidationService validationService,
+    ICohortCacheService cohortCacheService)
     : IRequestHandler<BulkUploadValidateCommand, BulkUploadValidateApiResponse>
 {
     private readonly EmployerSummaries _employerSummaries = [];
     private List<BulkUploadAddDraftApprenticeshipRequest> _csvRecords;
-    private readonly Dictionary<string, Cohort> _cachedCohortDetails = new();
 
     public long ProviderId { get; set; }
 
@@ -40,7 +40,7 @@ public class BulkUploadValidateCommandHandler(
 
         foreach (var csvRecord in command.CsvRecords)
         {
-            var criticalDomainError = await ValidateCriticalErrors(csvRecord, command.ProviderId);
+            var criticalDomainError = await ValidateCriticalErrors(csvRecord, command.ProviderId, cancellationToken);
             await AddError(bulkUploadValidationErrors, csvRecord, criticalDomainError);
 
             if (criticalDomainError.Count != 0)
@@ -48,7 +48,7 @@ public class BulkUploadValidateCommandHandler(
                 continue;
             }
 
-            var domainErrors = await Validate(csvRecord, command.ProviderId, command.ReservationValidationResults, command.ProviderStandardResults, command.OtjTrainingHours);
+            var domainErrors = await Validate(csvRecord, command.ProviderId, command.ReservationValidationResults, command.ProviderStandardResults, command.OtjTrainingHours, cancellationToken);
 
             await AddError(bulkUploadValidationErrors, csvRecord, domainErrors);
         }
@@ -73,7 +73,7 @@ public class BulkUploadValidateCommandHandler(
         }
     }
 
-    private async Task<List<Error>> ValidateCriticalErrors(BulkUploadAddDraftApprenticeshipRequest csvRecord, long providerId)
+    private async Task<List<Error>> ValidateCriticalErrors(BulkUploadAddDraftApprenticeshipRequest csvRecord, long providerId, CancellationToken cancellationToken)
     {
         var employerDetails = await GetEmployerDetails(csvRecord.AgreementId);
         var domainErrors = await validationService.ValidateAgreementIdValidFormat(csvRecord.AgreementId, employerDetails.Name);
@@ -89,7 +89,7 @@ public class BulkUploadValidateCommandHandler(
         }
 
         if (((employerDetails.IsLevy.HasValue && !employerDetails.IsLevy.Value) || string.IsNullOrEmpty(csvRecord.CohortRef))
-            && !IsFundedByTransfer(csvRecord.CohortRef) && !await validationService.ValidatePermissionToCreateCohort(providerId, domainErrors, employerDetails.IsLevy, employerDetails))
+            && !await cohortCacheService.IsFundedByTransfer(csvRecord.CohortRef, cancellationToken) && !await validationService.ValidatePermissionToCreateCohort(providerId, domainErrors, employerDetails.IsLevy, employerDetails))
         {
             // when a provider doesn't have permission to create cohort or reserve funding (non-levy) - the validation will stop
             return domainErrors;
@@ -116,24 +116,7 @@ public class BulkUploadValidateCommandHandler(
         return bulkUploadValidationErrors;
     }
 
-    /// <summary>
-    /// If it is funded by Transfer - non-levy employer doesn't need to check for the permission to create cohort.
-    /// </summary>
-    /// <param name="cohortRef"></param>
-    /// <returns></returns>
-    private bool IsFundedByTransfer(string cohortRef)
-    {
-        if (string.IsNullOrWhiteSpace(cohortRef))
-        {
-            return false;
-        }
-
-        var cohortDetails = GetCohortDetails(cohortRef);
-
-        return cohortDetails.TransferSenderId.HasValue;
-    }
-
-    private async Task<List<Error>> Validate(BulkUploadAddDraftApprenticeshipRequest csvRecord, long providerId, BulkReservationValidationResults reservationValidationResults, ProviderStandardResults providerStandardResults, Dictionary<string, int?> otjTrainingHours)
+    private async Task<List<Error>> Validate(BulkUploadAddDraftApprenticeshipRequest csvRecord, long providerId, BulkReservationValidationResults reservationValidationResults, ProviderStandardResults providerStandardResults, Dictionary<string, int?> otjTrainingHours, CancellationToken cancellationToken)
     {
         var employerDetails = await GetEmployerDetails(csvRecord.AgreementId);
         var domainErrors = await validationService.ValidateAgreementIdValidFormat(csvRecord.AgreementId, employerDetails.Name);
@@ -149,7 +132,7 @@ public class BulkUploadValidateCommandHandler(
             }
         }
 
-        var cohortDetails = GetCohortDetails(csvRecord.CohortRef);
+        var cohortDetails = await cohortCacheService.GetCohortDetails(csvRecord.CohortRef, cancellationToken);
         var standardDetails = GetStandardDetails(csvRecord.CourseCode);
         domainErrors.AddRange(await validationService.ValidateCohortRef(csvRecord, providerId, cohortDetails, employerDetails.Name));
         domainErrors.AddRange(validationService.ValidateUln(csvRecord, _csvRecords));
@@ -222,22 +205,6 @@ public class BulkUploadValidateCommandHandler(
         _employerSummaries.Add(employerSummary);
 
         return employerSummary;
-    }
-
-    private Cohort GetCohortDetails(string cohortRef)
-    {
-        if (_cachedCohortDetails.ContainsKey(cohortRef))
-        {
-            return _cachedCohortDetails.GetValueOrDefault(cohortRef);
-        }
-
-        var cohort = dbContext.Value.Cohorts
-            .Include(x => x.AccountLegalEntity)
-            .Include(x => x.Apprenticeships).FirstOrDefault(x => x.Reference == cohortRef);
-
-        _cachedCohortDetails.Add(cohortRef, cohort);
-
-        return cohort;
     }
 
     private Standard GetStandardDetails(string stdCode)

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using SFA.DAS.CommitmentsV2.Application.Queries.ValidateSelectMultipleLearnersRequest;
 using SFA.DAS.CommitmentsV2.Data;
+using SFA.DAS.CommitmentsV2.Services;
 using SFA.DAS.CommitmentsV2.Domain.Interfaces;
 using SFA.DAS.CommitmentsV2.Models;
 using SFA.DAS.CommitmentsV2.UnitTests.Application.Commands.BulkUpload;
@@ -41,7 +42,8 @@ public class WhenValidatingLearnerNamesAndUln
             fixture.EmployerAgreementService.Object,
             Mock.Of<ITrainingProgrammeLookup>(),
             fixture.RplSettingsConfig,
-            fixture.ValidationService);
+            fixture.ValidationService,
+            new CohortCacheService(new Lazy<ProviderCommitmentsDbContext>(() => fixture.Db)));
         var query = new ValidateSelectMultipleLearnersQuery
         {
             ProviderId = BulkUploadValidateCommandHandlerTestsFixture.ProviderId,
