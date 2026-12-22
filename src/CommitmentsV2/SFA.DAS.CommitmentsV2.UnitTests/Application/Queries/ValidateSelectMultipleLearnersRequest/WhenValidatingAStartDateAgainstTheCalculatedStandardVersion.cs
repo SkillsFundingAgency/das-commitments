@@ -5,6 +5,7 @@ using SFA.DAS.CommitmentsV2.Application.Commands.BulkUploadValidateRequest;
 using SFA.DAS.CommitmentsV2.Application.Queries.ValidateSelectMultipleLearnersRequest;
 using SFA.DAS.CommitmentsV2.Configuration;
 using SFA.DAS.CommitmentsV2.Data;
+using SFA.DAS.CommitmentsV2.Services;
 using SFA.DAS.CommitmentsV2.Domain.Interfaces;
 using SFA.DAS.CommitmentsV2.LinkGeneration;
 using SFA.DAS.CommitmentsV2.Models;
@@ -62,7 +63,8 @@ public class WhenValidatingAStartDateAgainstTheCalculatedStandardVersion
             Mock.Of<IEmployerAgreementService>(),
             _trainingProgrammeLookup.Object,
             new RplSettingsConfiguration(),
-            _validationService);
+            _validationService,
+            new CohortCacheService(new Lazy<ProviderCommitmentsDbContext>(() => _db)));
     }
 
     [TearDown]

@@ -8,6 +8,7 @@ using SFA.DAS.CommitmentsV2.Domain.Entities;
 using SFA.DAS.CommitmentsV2.Domain.Interfaces;
 using SFA.DAS.CommitmentsV2.LinkGeneration;
 using SFA.DAS.CommitmentsV2.Models;
+using SFA.DAS.CommitmentsV2.Services;
 using SFA.DAS.CommitmentsV2.Services.ValidationService;
 using SFA.DAS.CommitmentsV2.Shared.Interfaces;
 using SFA.DAS.CommitmentsV2.Shared.ProviderRelationshipsApiClient;
@@ -111,6 +112,7 @@ public class BulkUploadValidateCommandHandlerTestsFixture : IDisposable
             , EmployerAgreementService.Object
             , RplSettingsConfig
             , ValidationService
+            , new CohortCacheService(new Lazy<ProviderCommitmentsDbContext>(() => Db))
         );
     }
 
