@@ -123,7 +123,7 @@ public class StopApprenticeshipCommandHandler(
         }
     }
 
-    private void EnsureApprenticeshipOnServicePaymentsIsNotSet(Apprenticeship apprenticeship)
+    private static void EnsureApprenticeshipOnServicePaymentsIsNotSet(Apprenticeship apprenticeship)
     {
         if (apprenticeship.OnServicePayments == true)
         {

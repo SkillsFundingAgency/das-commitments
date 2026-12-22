@@ -39,7 +39,7 @@ public class CocManualApprovalsServiceTests
     }
 
     [Test]
-    public void IsFieldLockedForProvider_ShouldReturnTrue_WhenFieldMatchDiffersByCase()
+    public void IsFieldLockedForLearner_ShouldReturnTrue_WhenFieldMatchDiffersByCase()
     {
         var result = _service.IsFieldLockedForLearner("startdate", true);
 
@@ -47,7 +47,7 @@ public class CocManualApprovalsServiceTests
     }
 
     [Test]
-    public void IsFieldLockedForProvider_ShouldReturnFalse_WhenFieldIsNotConfigured()
+    public void IsFieldLockedForLearner_ShouldReturnFalse_WhenFieldIsNotConfigured()
     {
         var result = _service.IsFieldLockedForLearner("EndDate", true);
 
@@ -56,7 +56,7 @@ public class CocManualApprovalsServiceTests
     [TestCase(null, false)]
     [TestCase(false, false)]
     [TestCase(true, true)]
-    public void IsFieldLockedForProvider_ShouldReturnExpected_WhenOnServicePaymentsIsSet(bool? onServicePayments, bool expected)
+    public void IsFieldLockedForLearner_ShouldReturnExpected_WhenOnServicePaymentsIsSet(bool? onServicePayments, bool expected)
     {
         var result = _service.IsFieldLockedForLearner("StartDate", onServicePayments);
 

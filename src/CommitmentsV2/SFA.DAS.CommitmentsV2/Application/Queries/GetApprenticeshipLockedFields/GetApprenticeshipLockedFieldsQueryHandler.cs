@@ -13,7 +13,6 @@ public class GetApprenticeshipLockedFieldsQueryHandler(Lazy<ProviderCommitmentsD
             return null;
         }
 
-        var providerId = apprenticeship.Cohort.ProviderId;
         var retVal = new GetApprenticeshipLockedFieldsQueryResult
         {
             LockedManualFieldsAndFeatures = new List<string>()
