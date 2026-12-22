@@ -23,6 +23,7 @@ public class CocApprovalCommandHandler(
     : IRequestHandler<CocApprovalCommand, CocApprovalResult>
 {
     private const string ProviderRequestRejectedNotificationEmailTemplate = "ProviderRequestRejectedNotification";
+    private const string PriceAutoApprovedDescription = "Price change auto approved";
 
     private readonly PriceChangeDecider _priceChangeDecider = new(new PriceScheduleMapper());
 
@@ -161,7 +162,7 @@ public class CocApprovalCommandHandler(
         var anotherFieldWasAutoRejected = approvalState.ApprovalResult.Items.Any(item => item.Status == CocApprovalItemStatus.AutoRejected);
         var priceStatus = decision.Status;
         var priceReason = decision.Reason;
-        if (decision.Status == CocApprovalItemStatus.Pending
+        if (decision.Status is CocApprovalItemStatus.Pending or CocApprovalItemStatus.AutoApproved
             && approvalState.ApprovalResult.Items.Any(item => item.Field == CocChangeField.StartDate && item.Status == CocApprovalItemStatus.AutoRejected))
         {
             priceStatus = CocApprovalItemStatus.AutoRejected;
@@ -203,6 +204,10 @@ public class CocApprovalCommandHandler(
                 var apprenticeship = encodingService.Encode(command.CocApprovalDetails.ApprenticeshipId, EncodingType.ApprenticeshipId);
                 await notifyProviderService.NotifyProvider(command.CocApprovalDetails.ProviderId, apprenticeship, ProviderRequestRejectedNotificationEmailTemplate);
             }
+        }
+        else if (priceStatus == CocApprovalItemStatus.AutoApproved)
+        {
+            await CreateLearningHistoryAsync(command.CocApprovalDetails, LearningSourceType.ApprovalAPI, LearningChangeType.AutoApproved, PriceAutoApprovedDescription);
         }
 
         approvalState.ApprovalResult.Items.Add(new CocUpdateResult
