@@ -56,6 +56,7 @@
     [LearnerDataId] BIGINT NULL, 
     [HasLearnerDataChanges] BIT NOT NULL DEFAULT 0,
     [LastLearnerDataSync] DATETIME NULL,
+    [IlrWithdrawalReverted] BIT NOT NULL CONSTRAINT [DF_Apprenticeship_IlrWithdrawalReverted] DEFAULT 0,
     [WithdrawnReasonCode] INT NULL, 
     [OnServicePayments] BIT NULL,
     CONSTRAINT [FK_Apprenticeship_Commitment] FOREIGN KEY ([CommitmentId]) REFERENCES [Commitment]([Id]),	  
