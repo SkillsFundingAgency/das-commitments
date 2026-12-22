@@ -19,6 +19,8 @@ using SFA.DAS.CommitmentsV2.Application.Queries.GetApprenticeships;
 using SFA.DAS.CommitmentsV2.Application.Queries.GetApprenticeshipsFilterValues;
 using SFA.DAS.CommitmentsV2.Application.Queries.GetApprenticeshipsValidate;
 using SFA.DAS.CommitmentsV2.Application.Queries.GetApprovalRequest;
+using SFA.DAS.CommitmentsV2.Application.Queries.GetFirstApprovedDate;
+using SFA.DAS.CommitmentsV2.Application.Queries.GetFundingProjectionApprenticeships;
 using SFA.DAS.CommitmentsV2.Application.Queries.GetSupportApprovedApprenticeships;
 using SFA.DAS.CommitmentsV2.Models;
 using SFA.DAS.CommitmentsV2.Shared.Interfaces;
@@ -110,6 +112,51 @@ public class ApprenticeshipController(
             logger.LogError(e, "Exception thrown in {MethodName}.", nameof(GetApprenticeships));
             throw;
         }
+    }
+
+    [HttpGet]
+    [Route("funding-projection")]
+    public async Task<IActionResult> GetFundingProjectionApprenticeships([FromQuery] GetApprenticeshipsRequest request)
+    {
+        var filterValues = new ApprenticeshipSearchFilters
+        {
+            SearchTerm = request.SearchTerm,
+            EmployerName = request.EmployerName,
+            CourseName = request.CourseName,
+            Status = request.Status,
+            StartDate = request.StartDate,
+            EndDate = request.EndDate,
+            ProviderName = request.ProviderName,
+            AccountLegalEntityId = request.AccountLegalEntityId,
+            StartDateRange = new DateRange { From = request.StartDateRangeFrom, To = request.StartDateRangeTo },
+            Alert = request.Alert,
+            ApprenticeConfirmationStatus = request.ApprenticeConfirmationStatus,
+            DeliveryModel = request.DeliveryModel,
+            TransferSenderId = request.TransferSenderId,
+            Statuses = request.Statuses,
+            LastUpdated = request.LastUpdated
+        };
+
+        var queryResult = await mediator.Send(new GetFundingProjectionApprenticeshipsQuery
+        {
+            EmployerAccountId = request.AccountId,
+            PageNumber = request.PageNumber,
+            PageItemCount = request.PageItemCount,
+            SearchFilters = filterValues
+        });
+
+        var response = await modelMapper.Map<GetFundingProjectionApprenticeshipsResponse>(queryResult);
+
+        return Ok(response);
+    }
+
+    [HttpGet]
+    [Route("first-approved-date")]
+    public async Task<IActionResult> GetFirstApprovedDate([FromQuery] long accountId, [FromQuery] long providerId)
+    {
+        var result = await mediator.Send(new GetFirstApprovedDateQuery(accountId, providerId));
+
+        return Ok(new GetFirstApprovedDateResponse { FirstApprovedOn = result.FirstApprovedOn });
     }
 
     [HttpGet]
