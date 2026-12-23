@@ -2,5 +2,5 @@
 
 public interface ICocManualApprovalsService
 {
-    bool IsFieldLockedForProvider(string fieldName, long ukPrn);
+    bool IsFieldLockedForLearner(string fieldName, bool? onServicePayments);
 }

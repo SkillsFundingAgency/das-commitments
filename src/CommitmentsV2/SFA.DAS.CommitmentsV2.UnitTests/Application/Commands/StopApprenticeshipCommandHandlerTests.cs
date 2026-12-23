@@ -424,18 +424,17 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Application.Commands
         }
 
         [Test]
-        public async Task Handle_WhenHandlingCommand_WhenProviderHasLockedWithdrawals_ThenShouldThrowDomainException()
+        public async Task Handle_WhenHandlingCommand_WhenOnServicePaymensFlagIsSetForLearner_ThenShouldThrowDomainException()
         {
             // Arrange
             var apprenticeship = await SetupApprenticeship();
-            apprenticeship.Cohort.ProviderId = 10001;
+            apprenticeship.OnServicePayments = true;
             var stopDate = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1);
             var command = new StopApprenticeshipCommand(apprenticeship.Cohort.EmployerAccountId, apprenticeship.Id, stopDate, false, new UserInfo { UserId = "user", UserDisplayName = "User", UserEmail = "a@b.com" }, Party.Employer);
 
             var configuration = new CommitmentsV2Configuration
             {
                 ProviderCommitmentsBaseUrl = ProviderCommitmentsBaseUrl,
-                CoCApprovalsConfiguration = new CocApprovalsConfiguration { UkPrns = new List<long> { 10001, 10002 } }
             };
 
             var handler = new StopApprenticeshipCommandHandler(new Lazy<ProviderCommitmentsDbContext>(() => _dbContext),
@@ -450,7 +449,7 @@ namespace SFA.DAS.CommitmentsV2.UnitTests.Application.Commands
             var exception = Assert.ThrowsAsync<DomainException>(async () => await handler.Handle(command, new CancellationToken()));
 
             // Assert
-            exception.DomainErrors.Should().ContainEquivalentOf(new { PropertyName = "apprenticeship", ErrorMessage = "The Training Provider has locked withdrawals and you cannot stop apprenticeships, this can only be done by the provider" });
+            exception.DomainErrors.Should().ContainEquivalentOf(new { PropertyName = "apprenticeship", ErrorMessage = "OnServicePayments has been set for this learner, this learner can only be Withdrawn by the provider" });
             _nserviceBusContext.Verify(s => s.Send(It.IsAny<SendEmailToProviderCommand>(), It.IsAny<SendOptions>()), Times.Never);
         }
 

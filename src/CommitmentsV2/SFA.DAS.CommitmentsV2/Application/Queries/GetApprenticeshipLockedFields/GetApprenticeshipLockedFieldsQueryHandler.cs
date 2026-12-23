@@ -13,15 +13,15 @@ public class GetApprenticeshipLockedFieldsQueryHandler(Lazy<ProviderCommitmentsD
             return null;
         }
 
-        var providerId = apprenticeship.Cohort.ProviderId;
         var retVal = new GetApprenticeshipLockedFieldsQueryResult
         {
-            LockedManualFields = new List<string>()
+            LockedManualFieldsAndFeatures = new List<string>()
         };
 
-        if (cocApprovals.UkPrns.Contains(providerId))
+        if (apprenticeship.OnServicePayments == true)
         {
-            retVal.LockedManualFields = cocApprovals.LockedManualFields;
+            retVal.LockedManualFieldsAndFeatures.AddRange(cocApprovals.LockedManualFields);
+            retVal.LockedManualFieldsAndFeatures.Add("Withdrawal");
         }
         
         return retVal;
