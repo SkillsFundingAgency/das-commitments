@@ -966,8 +966,8 @@ public class CocApprovalCommandHandlerTests
     }
 
     [TestCase(1200, 900)]
-    [TestCase(1200, 0)]
-    [TestCase(1200, -1)]
+    [TestCase(1600, 0)]
+    [TestCase(1600, -1)]
     public async Task Handle_WhenTrainingPriceIsPositive_SupersedesPendingPriceAndStoresPendingRow(decimal trainingPrice, decimal assessmentPrice)
     {
         var learningKey = Guid.NewGuid();
@@ -995,6 +995,67 @@ public class CocApprovalCommandHandlerTests
         pending.New.Should().Contain(assessmentPrice.ToString());
         result.Items.Should().ContainSingle(item => item.Field == CocChangeField.Prices && item.Status == CocApprovalItemStatus.Pending);
         _messageSession.Verify(x => x.Send(It.IsAny<StoreLearningHistoryCommand>(), It.IsAny<SendOptions>()), Times.Never);
+    }
+
+    [Test]
+    public async Task Handle_WhenTotalPriceDecreases_AutoApprovesPriceAndStoresAutoApprovedRow()
+    {
+        var learningKey = Guid.NewGuid();
+        var price = CreateCocApprovalItem(learningKey, field: nameof(CocChangeField.Prices));
+        await _dbContext.CocApprovalItems.AddAsync(price);
+        await _dbContext.SaveChangesAsync();
+
+        var details = DetailsWithHistory(learningKey);
+        SetupRules(details, new CocApprovalResult { Status = CocApprovalResultStatus.Complete, Items = [] });
+
+        var result = await _sut.Handle(new CocApprovalCommand
+        {
+            Action = AggregationAction.CreateNew,
+            LearningKey = learningKey,
+            CocApprovalDetails = details,
+            NewPrices = [new PriceRecord { EffectiveFrom = new DateTime(2025, 9, 1), TrainingPrice = 1000, AssessmentPrice = 300 }]
+        }, CancellationToken.None);
+
+        await _dbContext.SaveChangesAsync();
+
+        price.Status.Should().Be(CocApprovalItemStatus.Superseded);
+        _dbContext.CocApprovalItems.Should().ContainSingle(item => item.Field == nameof(CocChangeField.Prices) && item.Status == CocApprovalItemStatus.AutoApproved);
+        _dbContext.CocApprovalItems.Should().NotContain(item => item.Field == nameof(CocChangeField.Prices) && item.Status == CocApprovalItemStatus.Pending);
+        result.Items.Should().ContainSingle(item => item.Field == CocChangeField.Prices && item.Status == CocApprovalItemStatus.AutoApproved);
+        _messageSession.Verify(x => x.Send(It.Is<StoreLearningHistoryCommand>(command => command.ChangeType == LearningChangeType.AutoApproved), It.IsAny<SendOptions>()), Times.Once);
+        _notifyProviderService.Verify(x => x.NotifyProvider(It.IsAny<long>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Test]
+    public async Task Handle_WhenTotalPriceIsUnchangedButTrainingAndAssessmentSplitChanges_AutoApprovesPrice()
+    {
+        var learningKey = Guid.NewGuid();
+        var price = CreateCocApprovalItem(learningKey, field: nameof(CocChangeField.Prices));
+        await _dbContext.CocApprovalItems.AddAsync(price);
+        await _dbContext.SaveChangesAsync();
+
+        var details = DetailsWithHistory(learningKey);
+        details.Apprenticeship.PriceHistory =
+        [
+            new PriceHistory { FromDate = new DateTime(2026, 8, 1), Cost = 5500, TrainingPrice = 5000, AssessmentPrice = 500 }
+        ];
+        SetupRules(details, new CocApprovalResult { Status = CocApprovalResultStatus.Complete, Items = [] });
+
+        var result = await _sut.Handle(new CocApprovalCommand
+        {
+            Action = AggregationAction.CreateNew,
+            LearningKey = learningKey,
+            CocApprovalDetails = details,
+            NewPrices = [new PriceRecord { EffectiveFrom = new DateTime(2026, 8, 15), TrainingPrice = 4800, AssessmentPrice = 700 }]
+        }, CancellationToken.None);
+
+        await _dbContext.SaveChangesAsync();
+
+        price.Status.Should().Be(CocApprovalItemStatus.Superseded);
+        _dbContext.CocApprovalItems.Should().ContainSingle(item => item.Field == nameof(CocChangeField.Prices) && item.Status == CocApprovalItemStatus.AutoApproved);
+        _dbContext.CocApprovalItems.Should().NotContain(item => item.Field == nameof(CocChangeField.Prices) && item.Status == CocApprovalItemStatus.Pending);
+        result.Items.Should().ContainSingle(item => item.Field == CocChangeField.Prices && item.Status == CocApprovalItemStatus.AutoApproved);
+        _messageSession.Verify(x => x.Send(It.Is<StoreLearningHistoryCommand>(command => command.ChangeType == LearningChangeType.AutoApproved), It.IsAny<SendOptions>()), Times.Once);
     }
 
     [Test]
@@ -1317,6 +1378,173 @@ public class CocApprovalCommandHandlerTests
         _dbContext.CocApprovalItems.Should().ContainSingle(item => item.Status == CocApprovalItemStatus.AutoRejected && item.Reason == PriceChangeDecider.FuturePriceReason);
         _notifyProviderService.Verify(x => x.NotifyProvider(It.IsAny<long>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
         _messageSession.Verify(x => x.Send(It.Is<StoreLearningHistoryCommand>(command => command.Description == PriceChangeDecider.FuturePriceReason), It.IsAny<SendOptions>()), Times.Once);
+    }
+
+    [Test]
+    public async Task Handle_WhenAnotherNonPriceFieldIsPending_SetsPendingApprovalsExistTrue()
+    {
+        var learningKey = Guid.NewGuid();
+        var pendingStartDate = CreateCocApprovalItem(learningKey, CocApprovalItemStatus.Pending, nameof(CocChangeField.StartDate));
+        await _dbContext.CocApprovalItems.AddAsync(pendingStartDate);
+        await _dbContext.SaveChangesAsync();
+
+        var details = DetailsWithHistory(learningKey);
+        details.ApprovalFieldChanges =
+        [
+            new CocApprovalFieldChange { ChangeType = nameof(CocChangeField.PlannedEndDate), Data = new CocData { Old = "2026-08-01", New = "2026-09-01" } }
+        ];
+        SetupRules(details, new CocApprovalResult
+        {
+            Status = CocApprovalResultStatus.Complete,
+            Items = [new CocUpdateResult { Field = CocChangeField.PlannedEndDate, Status = CocApprovalItemStatus.AutoApproved }]
+        });
+
+        var result = await _sut.Handle(new CocApprovalCommand
+        {
+            Action = AggregationAction.CreateNew,
+            LearningKey = learningKey,
+            CocApprovalDetails = details
+        }, CancellationToken.None);
+
+        result.PendingApprovalsExist.Should().BeTrue();
+    }
+
+    [Test]
+    public async Task Handle_WhenPricesIsPendingAndRequestSubmitsOnlyPlannedEndDate_SetsPendingApprovalsExistTrue()
+    {
+        var learningKey = Guid.NewGuid();
+        var pendingPrices = CreateCocApprovalItem(learningKey, CocApprovalItemStatus.Pending, nameof(CocChangeField.Prices));
+        await _dbContext.CocApprovalItems.AddAsync(pendingPrices);
+        await _dbContext.SaveChangesAsync();
+
+        var details = DetailsWithHistory(learningKey);
+        details.ApprovalFieldChanges =
+        [
+            new CocApprovalFieldChange { ChangeType = nameof(CocChangeField.PlannedEndDate), Data = new CocData { Old = "2026-08-01", New = "2026-09-01" } }
+        ];
+        SetupRules(details, new CocApprovalResult
+        {
+            Status = CocApprovalResultStatus.Complete,
+            Items = [new CocUpdateResult { Field = CocChangeField.PlannedEndDate, Status = CocApprovalItemStatus.AutoApproved }]
+        });
+
+        var result = await _sut.Handle(new CocApprovalCommand
+        {
+            Action = AggregationAction.CreateNew,
+            LearningKey = learningKey,
+            CocApprovalDetails = details
+        }, CancellationToken.None);
+
+        result.PendingApprovalsExist.Should().BeTrue();
+    }
+
+    [Test]
+    public async Task Handle_WhenNoOtherPendingItemsExist_SetsPendingApprovalsExistFalse()
+    {
+        var learningKey = Guid.NewGuid();
+        var details = DetailsWithHistory(learningKey);
+        details.ApprovalFieldChanges =
+        [
+            new CocApprovalFieldChange { ChangeType = nameof(CocChangeField.StartDate), Data = new CocData { Old = "2026-08-01", New = "2026-09-01" } }
+        ];
+        SetupRules(details, new CocApprovalResult
+        {
+            Status = CocApprovalResultStatus.Pending,
+            Items = [new CocUpdateResult { Field = CocChangeField.StartDate, Status = CocApprovalItemStatus.Pending }]
+        },
+        [
+            new ApprovalFieldRequest { Field = nameof(CocChangeField.StartDate), Old = "2026-08-01", New = "2026-09-01", Status = CocApprovalItemStatus.Pending }
+        ]);
+
+        var result = await _sut.Handle(new CocApprovalCommand
+        {
+            Action = AggregationAction.CreateNew,
+            LearningKey = learningKey,
+            CocApprovalDetails = details
+        }, CancellationToken.None);
+
+        result.PendingApprovalsExist.Should().BeFalse();
+    }
+
+    [Test]
+    public async Task Handle_WhenOnlyPendingItemIsSupersededByCurrentRequest_SetsPendingApprovalsExistFalse()
+    {
+        var learningKey = Guid.NewGuid();
+        var pendingStartDate = CreateCocApprovalItem(learningKey, CocApprovalItemStatus.Pending, nameof(CocChangeField.StartDate));
+        await _dbContext.CocApprovalItems.AddAsync(pendingStartDate);
+        await _dbContext.SaveChangesAsync();
+
+        var details = DetailsWithHistory(learningKey);
+        details.ApprovalFieldChanges =
+        [
+            new CocApprovalFieldChange { ChangeType = nameof(CocChangeField.StartDate), Data = new CocData { Old = "2026-08-01", New = "2026-10-01" } }
+        ];
+        SetupRules(details, new CocApprovalResult
+        {
+            Status = CocApprovalResultStatus.Pending,
+            Items = [new CocUpdateResult { Field = CocChangeField.StartDate, Status = CocApprovalItemStatus.Pending }]
+        },
+        [
+            new ApprovalFieldRequest { Field = nameof(CocChangeField.StartDate), Old = "2026-08-01", New = "2026-10-01", Status = CocApprovalItemStatus.Pending }
+        ]);
+
+        var result = await _sut.Handle(new CocApprovalCommand
+        {
+            Action = AggregationAction.SupersedePrevious,
+            LearningKey = learningKey,
+            CocApprovalDetails = details
+        }, CancellationToken.None);
+
+        result.PendingApprovalsExist.Should().BeFalse();
+    }
+
+    [Test]
+    public async Task Handle_WhenCancelPreviousLeavesPendingPrices_SetsPendingApprovalsExistTrue()
+    {
+        var learningKey = Guid.NewGuid();
+        var pendingPrices = CreateCocApprovalItem(learningKey, CocApprovalItemStatus.Pending, nameof(CocChangeField.Prices));
+        var pendingStartDate = CreateCocApprovalItem(learningKey, CocApprovalItemStatus.Pending, nameof(CocChangeField.StartDate));
+        await _dbContext.CocApprovalItems.AddRangeAsync(pendingPrices, pendingStartDate);
+        await _dbContext.SaveChangesAsync();
+
+        var details = DetailsWithHistory(learningKey);
+        details.ApprovalFieldChanges =
+        [
+            new CocApprovalFieldChange { ChangeType = nameof(CocChangeField.StartDate), Data = new CocData { Old = "2026-08-01", New = "2026-09-01" } }
+        ];
+
+        var result = await _sut.Handle(new CocApprovalCommand
+        {
+            Action = AggregationAction.CancelPrevious,
+            LearningKey = learningKey,
+            CocApprovalDetails = details
+        }, CancellationToken.None);
+
+        result.PendingApprovalsExist.Should().BeTrue();
+    }
+
+    [Test]
+    public async Task Handle_WhenCancelPreviousClearsLastPendingItem_SetsPendingApprovalsExistFalse()
+    {
+        var learningKey = Guid.NewGuid();
+        var pendingStartDate = CreateCocApprovalItem(learningKey, CocApprovalItemStatus.Pending, nameof(CocChangeField.StartDate));
+        await _dbContext.CocApprovalItems.AddAsync(pendingStartDate);
+        await _dbContext.SaveChangesAsync();
+
+        var details = DetailsWithHistory(learningKey);
+        details.ApprovalFieldChanges =
+        [
+            new CocApprovalFieldChange { ChangeType = nameof(CocChangeField.StartDate), Data = new CocData { Old = "2026-08-01", New = "2026-09-01" } }
+        ];
+
+        var result = await _sut.Handle(new CocApprovalCommand
+        {
+            Action = AggregationAction.CancelPrevious,
+            LearningKey = learningKey,
+            CocApprovalDetails = details
+        }, CancellationToken.None);
+
+        result.PendingApprovalsExist.Should().BeFalse();
     }
 
     private CocApprovalDetails DetailsWithHistory(Guid learningKey)

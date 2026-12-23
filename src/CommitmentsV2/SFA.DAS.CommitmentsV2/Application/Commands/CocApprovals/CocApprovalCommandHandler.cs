@@ -23,6 +23,7 @@ public class CocApprovalCommandHandler(
     : IRequestHandler<CocApprovalCommand, CocApprovalResult>
 {
     private const string ProviderRequestRejectedNotificationEmailTemplate = "ProviderRequestRejectedNotification";
+    private const string PriceAutoApprovedDescription = "Price change auto approved";
 
     private readonly PriceChangeDecider _priceChangeDecider = new(new PriceScheduleMapper());
 
@@ -50,7 +51,8 @@ public class CocApprovalCommandHandler(
             return new CocApprovalResult
             {
                 Status = CocApprovalResultStatus.Cancelled,
-                Items = new List<CocUpdateResult>()
+                Items = new List<CocUpdateResult>(),
+                PendingApprovalsExist = await HasOtherPendingApprovals(db, command.LearningKey, GetCurrentRequestFields(command))
             };
         }
 
@@ -104,6 +106,11 @@ public class CocApprovalCommandHandler(
         await ApplyPriceDecision(db, command, approvalState);
         AddReversedFieldResults(approvalState, command.ReversedFields);
 
+        if (approvalState.ApprovalResult != null)
+        {
+            approvalState.ApprovalResult.PendingApprovalsExist = await HasOtherPendingApprovals(db, command.LearningKey, GetCurrentRequestFields(command));
+        }
+
         return approvalState.ApprovalResult;
     }
 
@@ -155,7 +162,7 @@ public class CocApprovalCommandHandler(
         var anotherFieldWasAutoRejected = approvalState.ApprovalResult.Items.Any(item => item.Status == CocApprovalItemStatus.AutoRejected);
         var priceStatus = decision.Status;
         var priceReason = decision.Reason;
-        if (decision.Status == CocApprovalItemStatus.Pending
+        if (decision.Status is CocApprovalItemStatus.Pending or CocApprovalItemStatus.AutoApproved
             && approvalState.ApprovalResult.Items.Any(item => item.Field == CocChangeField.StartDate && item.Status == CocApprovalItemStatus.AutoRejected))
         {
             priceStatus = CocApprovalItemStatus.AutoRejected;
@@ -197,6 +204,10 @@ public class CocApprovalCommandHandler(
                 var apprenticeship = encodingService.Encode(command.CocApprovalDetails.ApprenticeshipId, EncodingType.ApprenticeshipId);
                 await notifyProviderService.NotifyProvider(command.CocApprovalDetails.ProviderId, apprenticeship, ProviderRequestRejectedNotificationEmailTemplate);
             }
+        }
+        else if (priceStatus == CocApprovalItemStatus.AutoApproved)
+        {
+            await CreateLearningHistoryAsync(command.CocApprovalDetails, LearningSourceType.ApprovalAPI, LearningChangeType.AutoApproved, PriceAutoApprovedDescription);
         }
 
         approvalState.ApprovalResult.Items.Add(new CocUpdateResult
@@ -249,5 +260,51 @@ public class CocApprovalCommandHandler(
         }
 
         return MarkPendingItemsForLearningKeyAs(db, learningKey, status, fields);
+    }
+
+    private static HashSet<string> GetCurrentRequestFields(CocApprovalCommand command)
+    {
+        var fields = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        if (command.CocApprovalDetails?.ApprovalFieldChanges != null)
+        {
+            foreach (var change in command.CocApprovalDetails.ApprovalFieldChanges)
+            {
+                if (!string.IsNullOrWhiteSpace(change.ChangeType))
+                {
+                    fields.Add(change.ChangeType);
+                }
+            }
+        }
+
+        if (command.ReversedFields != null)
+        {
+            foreach (var field in command.ReversedFields)
+            {
+                if (!string.IsNullOrWhiteSpace(field))
+                {
+                    fields.Add(field);
+                }
+            }
+        }
+
+        if (command.NewPrices is { Count: > 0 })
+        {
+            fields.Add(nameof(CocChangeField.Prices));
+        }
+
+        return fields;
+    }
+
+    private static async Task<bool> HasOtherPendingApprovals(
+        ProviderCommitmentsDbContext db,
+        Guid learningKey,
+        HashSet<string> currentRequestFields)
+    {
+        var pendingItems = await db.CocApprovalItems
+            .Where(x => x.LearningKey == learningKey && x.Status == CocApprovalItemStatus.Pending)
+            .ToListAsync();
+
+        return pendingItems.Any(item => !currentRequestFields.Contains(item.Field));
     }
 }

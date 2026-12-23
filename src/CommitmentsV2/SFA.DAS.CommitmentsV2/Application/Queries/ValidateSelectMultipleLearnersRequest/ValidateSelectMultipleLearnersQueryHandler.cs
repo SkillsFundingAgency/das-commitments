@@ -15,13 +15,12 @@ public class ValidateSelectMultipleLearnersQueryHandler(
     IEmployerAgreementService employerAgreementService,
     ITrainingProgrammeLookup trainingProgrammeLookup,
     RplSettingsConfiguration rplConfig,
-    IValidationService validationService)
+    IValidationService validationService,
+    ICohortCacheService cohortCacheService)
     : IRequestHandler<ValidateSelectMultipleLearnersQuery, ValidateSelectMultipleLearnersApiResponse>
 {
     private readonly EmployerSummaries _employerSummaries = [];
     private List<BulkUploadAddDraftApprenticeshipRequest> _csvRecords;
-    //private readonly Dictionary<string, Cohort> _cachedCohortDetails = new();
-
     public long ProviderId { get; set; }
 
     public async Task<ValidateSelectMultipleLearnersApiResponse> Handle(ValidateSelectMultipleLearnersQuery command, CancellationToken cancellationToken)
@@ -91,7 +90,7 @@ public class ValidateSelectMultipleLearnersQueryHandler(
         }
 
         if (((employerDetails.IsLevy.HasValue && !employerDetails.IsLevy.Value) || string.IsNullOrEmpty(csvRecord.CohortRef))
-            //&& !IsFundedByTransfer(csvRecord.CohortRef) we don't have cohort details at this point 
+            && !await cohortCacheService.IsFundedByTransfer(csvRecord.CohortRef)
             && !await validationService.ValidatePermissionToCreateCohort(providerId, domainErrors, employerDetails.IsLevy, employerDetails))
         {
             // when a provider doesn't have permission to create cohort or reserve funding (non-levy) - the validation will stop
@@ -117,7 +116,7 @@ public class ValidateSelectMultipleLearnersQueryHandler(
         }
 
         return bulkUploadValidationErrors;
-    }
+    }   
 
     private async Task<List<Error>> Validate(BulkUploadAddDraftApprenticeshipRequest csvRecord, long providerId, BulkReservationValidationResults reservationValidationResults, ProviderStandardResults providerStandardResults, Dictionary<string, int?> otjTrainingHours)
     {
@@ -137,13 +136,20 @@ public class ValidateSelectMultipleLearnersQueryHandler(
             }
         }
 
+        Cohort cohortDetails = null;
+        if (!string.IsNullOrEmpty(csvRecord.CohortRef))
+        {
+            cohortDetails = await cohortCacheService.GetCohortDetails(csvRecord.CohortRef);
+            domainErrors.AddRange(await validationService.ValidateCohortRef(csvRecord, providerId, cohortDetails, employerDetails.Name));
+        }
+
         domainErrors.AddRange(validationService.ValidateUln(csvRecord, _csvRecords));
         domainErrors.AddRange(validationService.ValidateLastName(csvRecord.LastName));
         domainErrors.AddRange(validationService.ValidateFirstName(csvRecord.FirstName));
         domainErrors.AddRange(validationService.ValidateDateOfBirth(csvRecord, providerStandardResults, standardDetails));
         domainErrors.AddRange(validationService.ValidateEmailAddress(csvRecord, _csvRecords));
         domainErrors.AddRange(validationService.ValidateCourseCode(providerId, csvRecord.CourseCode, providerStandardResults, standardDetails, true));
-        domainErrors.AddRange(validationService.ValidateStartDate(csvRecord, standardDetails, null));
+        domainErrors.AddRange(validationService.ValidateStartDate(csvRecord, standardDetails, cohortDetails));
         domainErrors.AddRange(validationService.ValidateEndDate(csvRecord, standardDetails?.LearningType));
         domainErrors.AddRange(validationService.ValidateCost(csvRecord.CostAsString, csvRecord.Cost));
         domainErrors.AddRange(validationService.ValidateProviderRef(csvRecord.ProviderRef));
